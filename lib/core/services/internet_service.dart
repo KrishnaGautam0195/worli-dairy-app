@@ -34,7 +34,7 @@ class InternetService extends GetxService {
 
   void openBottomSheet(){
     isBottomSheetOpen.value = true;
-    AppBottomSheet.show(isDismissible: false,enableDrag: false,child: noInternetBottomSheet(),backgroundColor: AppColors.white,margin: EdgeInsets.all(20),
+    AppBottomSheet.show(isDismissible: false,enableDrag: false,child: noInternetBottomSheet(),backgroundColor: AppColors.cardBackground,margin: EdgeInsets.all(20),
         borderRadius: BorderRadius.circular(20),padding: EdgeInsets.all(16));
   }
 

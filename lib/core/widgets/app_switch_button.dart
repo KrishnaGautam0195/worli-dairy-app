@@ -16,8 +16,8 @@ class AppSwitchButton extends StatelessWidget {
           padding: EdgeInsets.zero,
           materialTapTargetSize: MaterialTapTargetSize.padded,
           activeTrackColor: Theme.of(context).secondaryHeaderColor,
-          inactiveTrackColor: AppColors.black.withOpacity(0.3),
-          inactiveThumbColor: AppColors.white,
+          inactiveTrackColor: AppColors.disabled,
+          inactiveThumbColor: AppColors.cardBackground,
           value: isSelected , onChanged: onChanged),
     );
   }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 import 'core/services/shared_pref_service.dart';
+import 'features/authentication/auth_session_service.dart';
 
 
 class Initializer {
@@ -13,6 +15,9 @@ class Initializer {
       /// Manage status bar
 
       await SharedPrefService.init();
+      if (!Get.isRegistered<AuthSessionService>()) {
+        Get.put<AuthSessionService>(AuthSessionService(), permanent: true);
+      }
 
       // _initFirebase();
       _initScreenPreference();

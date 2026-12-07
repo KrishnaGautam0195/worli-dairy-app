@@ -42,11 +42,11 @@ class AppButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final isVisuallyDisabled = (onPressed == null && !isLoading);
     final effectiveTextColor = isVisuallyDisabled
-        ? (disabledTextColor ?? AppColors.white)
-        : (textColor ?? AppColors.white);
+        ? (disabledTextColor ?? AppColors.cardBackground)
+        : (textColor ?? AppColors.cardBackground);
 
     final effectiveBgColor = isVisuallyDisabled
-        ? (disabledBackgroundColor ?? AppColors.buttonDisabled)
+        ? (disabledBackgroundColor ?? AppColors.disabled)
         : (backgroundColor ?? AppColors.primary);
 
     return ElevatedButton(
@@ -57,8 +57,8 @@ class AppButton extends StatelessWidget {
         backgroundColor: effectiveBgColor,
         foregroundColor: effectiveTextColor,
         disabledBackgroundColor:
-            disabledBackgroundColor ?? AppColors.buttonDisabled,
-        disabledForegroundColor: disabledTextColor ?? AppColors.white,
+            disabledBackgroundColor ?? AppColors.disabled,
+        disabledForegroundColor: disabledTextColor ?? AppColors.cardBackground,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(borderRadius),

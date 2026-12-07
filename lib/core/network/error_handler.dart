@@ -34,7 +34,7 @@ void showSnackBar({bool isSuccess = false,required String message, bool isWarnin
             padding: EdgeInsets.symmetric(horizontal: 10,vertical: 5),
             decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(15),
-                color: (isSuccess) ? AppColors.success1 : (isWarning) ? AppColors.warning : AppColors.error
+                color: (isSuccess) ? AppColors.success : (isWarning) ? AppColors.warning : AppColors.error
             ),
             child: Row(
               spacing: 5,
@@ -42,15 +42,15 @@ void showSnackBar({bool isSuccess = false,required String message, bool isWarnin
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if(isSuccess)
-                  Icon(Icons.check_circle_sharp, color: AppColors.white, size: 20).paddingOnly(top: 0)
+                  Icon(Icons.check_circle_sharp, color: AppColors.cardBackground, size: 20).paddingOnly(top: 0)
                 else if(isWarning)
-                  Icon(Icons.warning, color: AppColors.white, size: 20).paddingOnly(top: 0)
+                  Icon(Icons.warning, color: AppColors.cardBackground, size: 20).paddingOnly(top: 0)
                 else
-                  Icon(Icons.error_outline, color: AppColors.white, size: 20).paddingOnly(top: 2),
+                  Icon(Icons.error_outline, color: AppColors.cardBackground, size: 20).paddingOnly(top: 2),
                 Flexible(
                   child: BaseText(
                     value: message,
-                    style: mediumTextStyle(fontSize: fontSize14,color: AppColors.white),
+                    style: mediumTextStyle(fontSize: fontSize14,color: AppColors.cardBackground),
                   ),
                 ),
               ],

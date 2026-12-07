@@ -38,10 +38,16 @@ class AppTextField extends StatelessWidget {
   final bool? isShowError;
   final bool? isShowSuccess;
   final Widget? prefixIcon;
+  final BoxConstraints? prefixIconConstraints;
   final Widget? suffixIcon;
   final int textLengthLimit;
   final List<TextInputFormatter>? inputFormatters;
   final bool readOnly;
+  final bool? filled;
+  final Color? fillColor;
+  final EdgeInsetsGeometry? contentPadding;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onFieldSubmitted;
 
   const AppTextField({
     super.key,
@@ -54,9 +60,15 @@ class AppTextField extends StatelessWidget {
     this.isShowError,
     this.isShowSuccess,
     this.prefixIcon,
+    this.prefixIconConstraints,
     this.suffixIcon,
     this.inputFormatters,
     this.readOnly = false,
+    this.filled,
+    this.fillColor,
+    this.contentPadding,
+    this.onChanged,
+    this.onFieldSubmitted,
     this.textLengthLimit = 30,
   });
 
@@ -70,18 +82,23 @@ class AppTextField extends StatelessWidget {
       textCapitalization: TextCapitalization.sentences,
       maxLines: maxLines,
       cursorColor: AppColors.primary,
+      onChanged: onChanged,
+      onFieldSubmitted: onFieldSubmitted,
       inputFormatters: [LengthLimitingTextInputFormatter(textLengthLimit), ...inputFormatters ?? []],
       decoration: InputDecoration(
         hintText: hintText ?? "",
+        prefixIcon: prefixIcon,
+        prefixIconConstraints: prefixIconConstraints,
         suffixIcon: suffixIcon,
-        filled: readOnly,
-        fillColor: AppColors.hint,
-        error: (validateText.isNotEmpty) ? Wrap(
-          spacing: 5,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        filled: filled ?? readOnly,
+        fillColor: fillColor ?? AppColors.border,
+        contentPadding: contentPadding,
+        error: (validateText.isNotEmpty) ? Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon((isShowError ?? false) ? Icons.error_outline : Icons.check_circle,size: 20,color:  (isShowError ?? false) ? AppColors.error : (isShowSuccess ?? false) ? AppColors.success : null),
-            BaseText(value: validateText,style: regularTextStyle(fontSize: fontSize13,color:  (isShowError ?? false) ? AppColors.error : (isShowSuccess ?? false) ? AppColors.success : null),)
+            const SizedBox(width: 5),
+            Expanded(child: BaseText(value: validateText,style: regularTextStyle(fontSize: fontSize13,color:  (isShowError ?? false) ? AppColors.error : (isShowSuccess ?? false) ? AppColors.success : null),)),
           ],
         ).paddingOnly(top: 5) : null,
         errorBorder: (isShowError ?? false)
@@ -117,7 +134,7 @@ class EmailTextField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: hintText ?? "",
         filled: readOnly,
-        fillColor: AppColors.hint,
+        fillColor: AppColors.border,
       ),
     );
   }
@@ -161,7 +178,7 @@ class _PasswordTextFieldState extends State<PasswordTextField> {
             !obscureText
                 ? Icons.visibility_off_outlined
                 : Icons.visibility_outlined,
-            color: AppColors.black.withOpacity(0.5),
+            color: AppColors.secondaryText,
           ),
         ),
       ),

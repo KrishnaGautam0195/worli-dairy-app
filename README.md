@@ -1,17 +1,10 @@
-# worli_dairy_app
+# Worli Dairy App
 
-A new Flutter project.
+Flutter application for Worli Dairy (Consumer mobile, Rider mobile, and future Admin web module).
 
-## Getting Started
+## Static UI Preview — Authentication
 
-This project is a starting point for a Flutter application.
+Currently, the app implements the static UI flow with basic input validation (ready for Supabase backend integration in the next phase):
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- **Phone Number:** Any valid 10-digit Indian mobile number starting with `6`, `7`, `8`, or `9` (e.g., `9876543210`).
+- **Mock OTP:** `123456`

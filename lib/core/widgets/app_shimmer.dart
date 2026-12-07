@@ -20,14 +20,14 @@ class AppShimmer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: AppColors.secondary.withOpacity(0.2),
-      highlightColor: AppColors.white,
+      baseColor: AppColors.border,
+      highlightColor: AppColors.cardBackground,
       child: Container(
         height: height,
         width: width,
         margin: margin,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.cardBackground,
           borderRadius: BorderRadius.circular(borderRadius ?? 0),
         ),
       ),

@@ -25,12 +25,12 @@ class SplashController extends GetxController {
       var isLoggedIn = SharedPrefService.getBool(AppSharedprefKeys.isLoggedIn) ?? false;
       var isOnboardingComplete = SharedPrefService.getBool(AppSharedprefKeys.isOnboardingShown) ?? false;
       if (isLoggedIn) {
-        // Get.offAllNamed(route);
+        Get.offAllNamed(AppRoutes.roleSelection);
       } else {
         if (isOnboardingComplete) {
-          // Get.offAllNamed(route);
+          Get.offAllNamed(AppRoutes.roleSelection);
         } else {
-          // Get.offAllNamed(route);
+          Get.offAllNamed(AppRoutes.roleSelection);
         }
       }
     });
