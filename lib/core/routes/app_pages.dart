@@ -58,6 +58,14 @@ import '../../features/consumer/presentation/transaction_history/transaction_his
 import '../../features/consumer/presentation/transaction_history/transaction_history_screen.dart';
 import '../../features/rider/presentation/dashboard/dashboard_binding.dart';
 import '../../features/rider/presentation/dashboard/dashboard_screen.dart';
+import '../../features/rider/presentation/delivery_actions/delivery_actions_binding.dart';
+import '../../features/rider/presentation/delivery_actions/delivery_actions_screen.dart';
+import '../../features/rider/presentation/pending_sync/pending_sync_binding.dart';
+import '../../features/rider/presentation/pending_sync/pending_sync_screen.dart';
+import '../../features/rider/presentation/proof_of_delivery/proof_of_delivery_binding.dart';
+import '../../features/rider/presentation/proof_of_delivery/proof_of_delivery_screen.dart';
+import '../../features/rider/presentation/stop_details/stop_details_binding.dart';
+import '../../features/rider/presentation/stop_details/stop_details_screen.dart';
 import '../../features/role_selection/role_selection_binding.dart';
 import '../../features/role_selection/role_selection_screen.dart';
 import '../../features/splash/splash.dart';
@@ -317,6 +325,38 @@ class AppPages {
       name: AppRoutes.riderNavigation,
       page: () => RiderDashboardScreen(),
       binding: RiderDashboardBinding(),
+      middlewares: [
+        RoleGuardMiddleware(requiredRole: UserRole.rider),
+      ],
+    ),
+    GetPage(
+      name: AppRoutes.riderStopDetails,
+      page: () => RiderStopDetailsScreen(),
+      binding: RiderStopDetailsBinding(),
+      middlewares: [
+        RoleGuardMiddleware(requiredRole: UserRole.rider),
+      ],
+    ),
+    GetPage(
+      name: AppRoutes.riderDeliveryActions,
+      page: () => RiderDeliveryActionsScreen(),
+      binding: RiderDeliveryActionsBinding(),
+      middlewares: [
+        RoleGuardMiddleware(requiredRole: UserRole.rider),
+      ],
+    ),
+    GetPage(
+      name: AppRoutes.riderProofOfDelivery,
+      page: () => RiderProofOfDeliveryScreen(),
+      binding: RiderProofOfDeliveryBinding(),
+      middlewares: [
+        RoleGuardMiddleware(requiredRole: UserRole.rider),
+      ],
+    ),
+    GetPage(
+      name: AppRoutes.riderPendingSync,
+      page: () => RiderPendingSyncScreen(),
+      binding: RiderPendingSyncBinding(),
       middlewares: [
         RoleGuardMiddleware(requiredRole: UserRole.rider),
       ],

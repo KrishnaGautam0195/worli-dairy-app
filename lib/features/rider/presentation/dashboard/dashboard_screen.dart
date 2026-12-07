@@ -5,6 +5,7 @@ import '../../../../core/base_view/base_view.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
+import '../widgets/rider_sync_status_widgets.dart';
 import 'dashboard_controller.dart';
 import 'delivery_history/delivery_history_screen.dart';
 import 'load_summary/load_summary_screen.dart';
@@ -26,10 +27,24 @@ class RiderDashboardScreen extends BaseView<RiderDashboardController> {
 
   @override
   Widget body(BuildContext context) {
-    return Obx(
-      () => IndexedStack(
-        index: controller.currentIndex.value,
-        children: _pages,
+    return SafeArea(
+      bottom: false,
+      child: Obx(
+        () => Column(
+          children: [
+            RiderDashboardSyncBar(
+              syncState: controller.syncState.value,
+              onSelectState: controller.setSyncState,
+              onOpenPendingSync: controller.openPendingSync,
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: controller.currentIndex.value,
+                children: _pages,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -37,6 +37,10 @@ class AppRoutes {
   static const consumerNotificationPreferences = '/consumerNotificationPreferences';
   static const consumerAboutLegal = '/consumerAboutLegal';
   static const riderNavigation = '/riderNavigation';
+  static const riderStopDetails = '/riderStopDetails';
+  static const riderDeliveryActions = '/riderDeliveryActions';
+  static const riderProofOfDelivery = '/riderProofOfDelivery';
+  static const riderPendingSync = '/riderPendingSync';
 
   // create partner module
   static const createPartner = '/createPartner';

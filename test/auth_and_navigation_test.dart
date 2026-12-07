@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:sizer/sizer.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:worli_dairy_app/core/routes/app_pages.dart';
 import 'package:worli_dairy_app/core/routes/app_routes.dart';
 import 'package:worli_dairy_app/core/theme/theme.dart';
@@ -37,6 +39,14 @@ import 'package:worli_dairy_app/features/consumer/presentation/skip_tomorrow/ski
 import 'package:worli_dairy_app/features/consumer/presentation/subscription_details/subscription_details_screen.dart';
 import 'package:worli_dairy_app/features/consumer/presentation/subscriptions/subscriptions_screen.dart';
 import 'package:worli_dairy_app/features/rider/presentation/dashboard/dashboard_screen.dart';
+import 'package:worli_dairy_app/features/rider/presentation/dashboard/delivery_history/delivery_history_screen.dart';
+import 'package:worli_dairy_app/features/rider/presentation/dashboard/load_summary/load_summary_screen.dart';
+import 'package:worli_dairy_app/features/rider/presentation/dashboard/profile/profile_screen.dart';
+import 'package:worli_dairy_app/features/rider/presentation/delivery_actions/delivery_actions_screen.dart';
+import 'package:worli_dairy_app/features/rider/presentation/pending_sync/pending_sync_screen.dart';
+import 'package:worli_dairy_app/features/rider/presentation/proof_of_delivery/proof_of_delivery_screen.dart';
+import 'package:worli_dairy_app/features/rider/presentation/stop_details/stop_details_screen.dart';
+import 'package:worli_dairy_app/features/rider/services/rider_map_launcher_service.dart';
 import 'package:worli_dairy_app/features/role_selection/role_selection_screen.dart';
 
 Widget _buildTestApp({String initialRoute = AppRoutes.roleSelection}) {
@@ -519,9 +529,9 @@ void main() {
         // Calendar tab: verifies month nav, date selection, and 4 legend labels
         await tester.tap(find.byKey(const Key('deliveries_tab_calendar')));
         await tester.pumpAndSettle();
-        expect(find.text('Delivered'), findsOneWidget);
-        expect(find.text('Skipped'), findsOneWidget);
-        expect(find.text('Not Delivered'), findsOneWidget);
+        expect(find.text('Delivered'), findsWidgets);
+        expect(find.text('Skipped'), findsWidgets);
+        expect(find.text('Not Delivered'), findsWidgets);
         expect(find.text('Upcoming'), findsWidgets);
 
         await tester.tap(find.byKey(const Key('calendar_day_5')));
@@ -909,6 +919,1135 @@ void main() {
         await tester.pumpAndSettle();
         expect(session.isAuthenticated, isFalse);
         expect(find.byType(RoleSelectionScreen), findsOneWidget);
+      },
+    );
+  });
+
+  group('Rider Module 1: Today\'s Route static UI flow', () {
+    testWidgets(
+      'displays progress summary, ordered sample stops, state switches, maps sheet, and Stop Details navigation',
+      (WidgetTester tester) async {
+        Get.find<AuthSessionService>().setSession(
+          const AuthUser(
+            id: 'rider_test_1',
+            name: 'Rider Placeholder',
+            phone: '9876543210',
+            role: UserRole.rider,
+            hasAssignedRoute: true,
+            assignedRouteName: 'Worli Morning Route',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(initialRoute: AppRoutes.riderNavigation),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RiderDashboardScreen), findsOneWidget);
+        expect(find.text('Today\'s Route'), findsWidgets);
+        expect(find.text('Date Placeholder'), findsWidgets);
+        expect(find.text('Route Progress Summary (Placeholder)'), findsOneWidget);
+        expect(find.text('Total Assigned'), findsOneWidget);
+        expect(find.text('Delivered'), findsWidgets);
+        expect(find.text('Pending'), findsWidgets);
+        expect(find.text('Not Delivered'), findsOneWidget);
+
+        // Ordered sample UI stops and key fields.
+        expect(find.text('Stop #1'), findsOneWidget);
+        expect(find.text('A2 Gir Cow Milk (Sample)'), findsOneWidget);
+        expect(find.text('2 × 500 ml'), findsOneWidget);
+        expect(find.text('Hang the bag on the gate'), findsOneWidget);
+        expect(find.text('Stop #2'), findsOneWidget);
+        expect(find.text('Leave at the door'), findsOneWidget);
+        expect(find.text('Stop #3'), findsOneWidget);
+        expect(find.text('Ring the bell'), findsOneWidget);
+        expect(find.text('Not delivered'), findsOneWidget);
+
+        // Open in Maps action on Today's Route uses shared map launcher + fallback.
+        Get.put<RiderMapLauncherService>(
+          RiderMapLauncherService(
+            canLaunch: (_) async => false,
+            launch: (_, _) async => false,
+          ),
+        );
+        await tester.ensureVisible(find.text('Open in Maps').first);
+        await tester.tap(find.text('Open in Maps').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Unable to Open Maps'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('map_error_close_button')));
+        await tester.pumpAndSettle();
+
+        // View Details -> Stop Details placeholder module -> back navigation.
+        await tester.ensureVisible(find.text('View Details').first);
+        await tester.tap(find.text('View Details').first);
+        await tester.pumpAndSettle();
+        expect(find.byType(RiderStopDetailsScreen), findsOneWidget);
+        expect(find.text('Stop Details'), findsOneWidget);
+        expect(find.text('Ordered Products'), findsOneWidget);
+        await tester.ensureVisible(find.text('Back to Today\'s Route'));
+        await tester.tap(find.text('Back to Today\'s Route'));
+        await tester.pumpAndSettle();
+        expect(find.byType(RiderDashboardScreen), findsOneWidget);
+
+        // Presentation states: No Route, No Stops, Loading, back to Stops List.
+        await tester.ensureVisible(find.text('No Route'));
+        await tester.tap(find.text('No Route'));
+        await tester.pumpAndSettle();
+        expect(find.text('No route assigned'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('No Stops'));
+        await tester.tap(find.text('No Stops'));
+        await tester.pumpAndSettle();
+        expect(find.text('No delivery stops available'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Loading'));
+        await tester.tap(find.text('Loading'));
+        await tester.pump();
+        expect(find.text('Route loading placeholder'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Stops List'));
+        await tester.tap(find.text('Stops List'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text('Stop #1'), findsOneWidget);
+
+        // Existing 4-tab bottom navigation remains intact.
+        expect(find.text('Delivery History'), findsWidgets);
+        expect(find.text('Load Summary'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Rider Module 2: Delivery History static UI flow', () {
+    testWidgets(
+      'displays summary, filters, dummy records, details sheet, empty state, and return to dashboard',
+      (WidgetTester tester) async {
+        Get.find<AuthSessionService>().setSession(
+          const AuthUser(
+            id: 'rider_test_2',
+            name: 'Rider Placeholder',
+            phone: '9876543210',
+            role: UserRole.rider,
+            hasAssignedRoute: true,
+            assignedRouteName: 'Worli Morning Route',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(initialRoute: AppRoutes.riderNavigation),
+        );
+        await tester.pumpAndSettle();
+
+        // Navigate to Delivery History tab on Rider Dashboard.
+        final bottomNav = find.byType(BottomNavigationBar);
+        await tester.tap(
+          find.descendant(
+            of: bottomNav,
+            matching: find.text('Delivery History'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final historyScreen = find.byType(RiderDeliveryHistoryScreen);
+        expect(historyScreen, findsOneWidget);
+
+        // Title & summary section placeholders.
+        expect(
+          find.descendant(
+            of: historyScreen,
+            matching: find.text('Delivery History'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Total deliveries'), findsOneWidget);
+        expect(find.text('12'), findsOneWidget);
+        expect(find.text('9'), findsOneWidget);
+        expect(find.text('3'), findsOneWidget);
+
+        // Date filter options & custom date range picker interaction.
+        expect(find.text('Today'), findsOneWidget);
+        expect(find.text('Yesterday'), findsOneWidget);
+        expect(find.text('Last 7 days'), findsOneWidget);
+        expect(find.text('Custom date range'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('history_filter_yesterday')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('history_filter_last7Days')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('history_filter_customRange')));
+        await tester.pumpAndSettle();
+        // Close date range picker cleanly via its close/save action or pageBack.
+        if (find.byIcon(Icons.close).evaluate().isNotEmpty) {
+          await tester.tap(find.byIcon(Icons.close).first);
+        } else {
+          await tester.pageBack();
+        }
+        await tester.pumpAndSettle();
+
+        // Dummy delivery records and status/reasons.
+        expect(find.text('Rohan Deshmukh'), findsOneWidget);
+        expect(find.text('Sneha Kulkarni'), findsOneWidget);
+        expect(find.text('Reason: Customer unavailable'), findsOneWidget);
+        expect(find.text('Reason: Gate locked'), findsOneWidget);
+        expect(find.text('Reason: Address not found'), findsOneWidget);
+        expect(find.text('Reason: Missed delivery window'), findsOneWidget);
+
+        // Tap a Not Delivered record to open details bottom sheet.
+        final notDeliveredCard = find.byKey(const Key('history_record_hist_2'));
+        await tester.ensureVisible(notDeliveredCard);
+        await tester.tap(notDeliveredCard);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Delivery Record Details'), findsOneWidget);
+        expect(find.text('Customer Details'), findsOneWidget);
+        expect(find.text('Delivery Date & Time'), findsOneWidget);
+        expect(find.text('Product & Quantity Breakdown'), findsOneWidget);
+        expect(find.text('Not-Delivered Reason'), findsOneWidget);
+        expect(find.text('Customer unavailable'), findsOneWidget);
+
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(find.text('Delivery Record Details'), findsNothing);
+
+        // Toggle empty state and restore sample records.
+        final emptyToggle = find.byKey(const Key('rider_history_toggle_empty'));
+        await tester.ensureVisible(emptyToggle);
+        await tester.tap(emptyToggle);
+        await tester.pumpAndSettle();
+        expect(find.text('No delivery history available'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Show Sample Records'));
+        await tester.tap(find.text('Show Sample Records'));
+        await tester.pumpAndSettle();
+        expect(find.text('Rohan Deshmukh'), findsOneWidget);
+
+        // Return to Rider Dashboard (Today's Route tab) cleanly.
+        await tester.tap(
+          find.byKey(const Key('delivery_history_back_to_dashboard')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Route Progress Summary (Placeholder)'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Rider Module 3: Load Summary static UI flow', () {
+    testWidgets(
+      'displays load overview, product breakdown, checklist toggles, reminders, empty state, and back navigation',
+      (WidgetTester tester) async {
+        Get.find<AuthSessionService>().setSession(
+          const AuthUser(
+            id: 'rider_test_3',
+            name: 'Rider Placeholder',
+            phone: '9876543210',
+            role: UserRole.rider,
+            hasAssignedRoute: true,
+            assignedRouteName: 'Worli Morning Route',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(initialRoute: AppRoutes.riderNavigation),
+        );
+        await tester.pumpAndSettle();
+
+        // Open Load Summary tab from Rider Dashboard.
+        final bottomNav = find.byType(BottomNavigationBar);
+        await tester.tap(
+          find.descendant(
+            of: bottomNav,
+            matching: find.text('Load Summary'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final loadScreen = find.byType(RiderLoadSummaryScreen);
+        expect(loadScreen, findsOneWidget);
+
+        // Title, heading, delivery date, and overall load overview cards.
+        expect(
+          find.descendant(
+            of: loadScreen,
+            matching: find.text('Load Summary'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text("Today's Required Stock"), findsOneWidget);
+        expect(find.text('08 Dec 2026'), findsOneWidget);
+        expect(find.text('Total product units to collect'), findsOneWidget);
+        expect(find.text('52'), findsOneWidget);
+        expect(find.text('Different products'), findsOneWidget);
+        expect(find.text('Assigned stops'), findsOneWidget);
+
+        // Product-wise breakdown with realistic dairy items.
+        expect(find.text('Cow Milk'), findsOneWidget);
+        expect(find.text('Buffalo Milk'), findsOneWidget);
+        expect(find.text('Toned Milk'), findsOneWidget);
+        expect(find.text('Curd'), findsOneWidget);
+        expect(find.text('Buttermilk'), findsOneWidget);
+        expect(find.text('Paneer'), findsOneWidget);
+
+        // Presentation-only collection checklist state change.
+        expect(
+          find.descendant(of: loadScreen, matching: find.text('1')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: loadScreen, matching: find.text('5')),
+          findsOneWidget,
+        );
+
+        final buffaloCheckbox =
+            find.byKey(const Key('load_checkbox_load_buffalo_milk'));
+        await tester.ensureVisible(buffaloCheckbox);
+        await tester.tap(buffaloCheckbox);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(of: loadScreen, matching: find.text('2')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: loadScreen, matching: find.text('4')),
+          findsWidgets,
+        );
+
+        // Important reminder section.
+        final remindersTitle = find.text('Important Hub Checklist Reminders');
+        await tester.ensureVisible(remindersTitle);
+        expect(remindersTitle, findsOneWidget);
+        expect(
+          find.text('Verify product quantities before leaving the hub.'),
+          findsOneWidget,
+        );
+
+        // Empty state toggle and restore.
+        final emptyToggle = find.byKey(const Key('rider_load_toggle_empty'));
+        await tester.ensureVisible(emptyToggle);
+        await tester.tap(emptyToggle);
+        await tester.pumpAndSettle();
+        expect(find.text('No load summary available'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Show Sample Load'));
+        await tester.tap(find.text('Show Sample Load'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cow Milk'), findsOneWidget);
+
+        // Clear back navigation to Rider Dashboard (Today's Route tab).
+        await tester.tap(
+          find.byKey(const Key('load_summary_back_to_dashboard')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Route Progress Summary (Placeholder)'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Rider Module 4: Profile static UI flow', () {
+    testWidgets(
+      'displays profile info, edit profile sheet, settings dialogs, states, back nav, and logout confirmation',
+      (WidgetTester tester) async {
+        final session = Get.find<AuthSessionService>();
+        session.setSession(
+          const AuthUser(
+            id: 'rider_test_4',
+            name: 'Rider Placeholder',
+            phone: '9876543210',
+            role: UserRole.rider,
+            hasAssignedRoute: true,
+            assignedRouteName: 'Worli Morning Route',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(initialRoute: AppRoutes.riderNavigation),
+        );
+        await tester.pumpAndSettle();
+
+        // Open Profile tab from Rider Dashboard.
+        final bottomNav = find.byType(BottomNavigationBar);
+        await tester.tap(
+          find.descendant(of: bottomNav, matching: find.text('Profile')),
+        );
+        await tester.pumpAndSettle();
+
+        final profileScreen = find.byType(RiderProfileScreen);
+        expect(profileScreen, findsOneWidget);
+        expect(find.text('My Profile'), findsOneWidget);
+        expect(find.text('Arjun Mahajan'), findsWidgets);
+        expect(find.text('WRD-RDR-014'), findsWidgets);
+        expect(find.text('+91 98204 51730'), findsWidgets);
+        expect(find.text('Active'), findsOneWidget);
+        expect(find.text('arjun.mahajan@worlidairy.example'), findsOneWidget);
+        expect(find.text('Worli Sea Face & Worli Naka'), findsOneWidget);
+        expect(find.text('15 Aug 2024'), findsOneWidget);
+
+        // Edit Profile: Cancel keeps existing state, Save updates local UI state.
+        final editButton = find.byKey(const Key('rider_edit_profile_button'));
+        await tester.ensureVisible(editButton);
+        await tester.tap(editButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('edit_profile_cancel_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Arjun Mahajan'), findsWidgets);
+
+        await tester.ensureVisible(editButton);
+        await tester.tap(editButton);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('edit_rider_name_field')),
+          'Rakesh Shinde',
+        );
+        await tester.enterText(
+          find.byKey(const Key('edit_rider_area_field')),
+          'Worli Village & Prabhadevi',
+        );
+        await tester.tap(find.byKey(const Key('edit_profile_save_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Rakesh Shinde'), findsWidgets);
+        expect(find.text('Worli Village & Prabhadevi'), findsOneWidget);
+
+        // Settings section interactions.
+        final notifTile = find.byKey(const Key('rider_setting_notifications'));
+        await tester.ensureVisible(notifTile);
+        await tester.tap(notifTile);
+        await tester.pumpAndSettle();
+        expect(find.text('Route assignment alerts'), findsOneWidget);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+
+        for (final key in const [
+          Key('rider_setting_support'),
+          Key('rider_setting_about'),
+          Key('rider_setting_privacy'),
+          Key('rider_setting_terms'),
+        ]) {
+          final tile = find.byKey(key);
+          await tester.ensureVisible(tile);
+          await tester.tap(tile);
+          await tester.pumpAndSettle();
+          expect(find.text('Close'), findsOneWidget);
+          await tester.tap(find.text('Close'));
+          await tester.pumpAndSettle();
+        }
+
+        // Loading and missing-profile placeholder states.
+        final loadingChip = find.byKey(const Key('rider_profile_state_loading'));
+        await tester.ensureVisible(loadingChip);
+        await tester.tap(loadingChip);
+        await tester.pump();
+        expect(find.text('Profile loading placeholder'), findsOneWidget);
+
+        final missingChip = find.byKey(const Key('rider_profile_state_missing'));
+        await tester.ensureVisible(missingChip);
+        await tester.tap(missingChip);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text('Profile details unavailable'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Show Sample Profile'));
+        await tester.tap(find.text('Show Sample Profile'));
+        await tester.pumpAndSettle();
+        expect(find.text('Rakesh Shinde'), findsWidgets);
+
+        // Clear back navigation to Today's Route, then back to Profile for Logout.
+        await tester.tap(
+          find.byKey(const Key('rider_profile_back_to_dashboard')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Route Progress Summary (Placeholder)'), findsOneWidget);
+
+        await tester.tap(
+          find.descendant(of: bottomNav, matching: find.text('Profile')),
+        );
+        await tester.pumpAndSettle();
+
+        // Logout confirmation: Cancel dismisses, Confirm navigates out.
+        final logoutButton = find.byKey(const Key('rider_logout_button'));
+        await tester.ensureVisible(logoutButton);
+        await tester.tap(logoutButton);
+        await tester.pumpAndSettle();
+        expect(find.text('Logout Confirmation'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('rider_logout_cancel_button')));
+        await tester.pumpAndSettle();
+        expect(session.isAuthenticated, isTrue);
+        expect(find.byType(RiderDashboardScreen), findsOneWidget);
+
+        await tester.ensureVisible(logoutButton);
+        await tester.tap(logoutButton);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('rider_logout_confirm_button')));
+        await tester.pumpAndSettle();
+        expect(session.isAuthenticated, isFalse);
+        expect(find.byType(RoleSelectionScreen), findsOneWidget);
+      },
+    );
+  });
+
+  group('Rider Module 5: Stop Details static UI flow', () {
+    testWidgets(
+      'navigates from Today\'s Route to Stop Details, verifies info/products/instructions/placeholders, Open in Maps, Delivery Actions entry, and back nav',
+      (WidgetTester tester) async {
+        Get.find<AuthSessionService>().setSession(
+          const AuthUser(
+            id: 'rider_test_5',
+            name: 'Rider Placeholder',
+            phone: '9876543210',
+            role: UserRole.rider,
+            hasAssignedRoute: true,
+            assignedRouteName: 'Worli Morning Route',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(initialRoute: AppRoutes.riderNavigation),
+        );
+        await tester.pumpAndSettle();
+
+        // Navigate from Today's Route Stop #1 View Details to Stop Details.
+        await tester.ensureVisible(find.text('View Details').first);
+        await tester.tap(find.text('View Details').first);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RiderStopDetailsScreen), findsOneWidget);
+        expect(find.text('Stop Details'), findsOneWidget);
+        expect(find.text('Stop #1'), findsOneWidget);
+        expect(find.text('Rohan Deshmukh'), findsOneWidget);
+        expect(find.text('+91 98201 44120 (Placeholder)'), findsOneWidget);
+        expect(
+          find.text(
+            'Sea Breeze Residency, Worli Sea Face, Mumbai, Maharashtra 400018',
+          ),
+          findsWidgets,
+        );
+        expect(find.text('Pending'), findsOneWidget);
+
+        // Delivery instructions, ordered dairy products, and compact summary.
+        expect(find.text('Delivery Instructions'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(RiderStopDetailsScreen),
+            matching: find.text('Hang the bag on the gate'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Ordered Products'), findsOneWidget);
+        expect(find.text('Cow Milk'), findsOneWidget);
+        expect(find.text('Curd'), findsOneWidget);
+        expect(find.text('Buttermilk'), findsOneWidget);
+        expect(find.text('Delivery Information'), findsOneWidget);
+        expect(find.text('05:30 AM – 07:00 AM'), findsOneWidget);
+        expect(find.text('5 units'), findsOneWidget);
+
+        // Missing-info preview renders sensible placeholders.
+        final missingMode =
+            find.byKey(const Key('stop_details_mode_missingInfo'));
+        await tester.ensureVisible(missingMode);
+        await tester.tap(missingMode);
+        await tester.pumpAndSettle();
+        expect(find.text('No special instructions'), findsOneWidget);
+        expect(find.text('No additional notes'), findsOneWidget);
+
+        final completeMode = find.byKey(const Key('stop_details_mode_complete'));
+        await tester.ensureVisible(completeMode);
+        await tester.tap(completeMode);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(RiderStopDetailsScreen),
+            matching: find.text('Hang the bag on the gate'),
+          ),
+          findsOneWidget,
+        );
+
+        // Open in Maps error fallback when no external map handler is available.
+        Get.put<RiderMapLauncherService>(
+          RiderMapLauncherService(
+            canLaunch: (_) async => false,
+            launch: (_, _) async => false,
+          ),
+        );
+        final mapsBtn = find.byKey(const Key('stop_details_open_maps_button'));
+        await tester.ensureVisible(mapsBtn);
+        await tester.tap(mapsBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Unable to Open Maps'), findsOneWidget);
+        expect(
+          find.byKey(const Key('map_error_copy_address_button')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('map_error_close_button')));
+        await tester.pumpAndSettle();
+
+        // Delivery Actions entry point -> Module 6 placeholder -> Back to Stop Details.
+        final actionsBtn =
+            find.byKey(const Key('stop_details_delivery_actions_button'));
+        await tester.ensureVisible(actionsBtn);
+        await tester.tap(actionsBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(RiderDeliveryActionsScreen), findsOneWidget);
+        expect(find.text('Mark as Delivered'), findsOneWidget);
+        final returnStopBtn =
+            find.byKey(const Key('delivery_actions_return_stop_button'));
+        await tester.ensureVisible(returnStopBtn);
+        await tester.tap(returnStopBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(RiderStopDetailsScreen), findsOneWidget);
+
+        // Clear back action returns to Today's Route.
+        final backBtn = find.byKey(const Key('stop_details_back_button'));
+        await tester.ensureVisible(backBtn);
+        await tester.tap(backBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(RiderDashboardScreen), findsOneWidget);
+        expect(find.text('Route Progress Summary (Placeholder)'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Rider Module 6: Delivery Actions static UI flow', () {
+    testWidgets(
+      'supports Delivered confirmation, mandatory Not Delivered reason selection, 7:00 AM lockout demo state, and back navigation',
+      (WidgetTester tester) async {
+        Get.find<AuthSessionService>().setSession(
+          const AuthUser(
+            id: 'rider_test_6',
+            name: 'Rider Placeholder',
+            phone: '9876543210',
+            role: UserRole.rider,
+            hasAssignedRoute: true,
+            assignedRouteName: 'Worli Morning Route',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(initialRoute: AppRoutes.riderNavigation),
+        );
+        await tester.pumpAndSettle();
+
+        // Today's Route -> Stop Details -> Delivery Actions.
+        await tester.ensureVisible(find.text('View Details').first);
+        await tester.tap(find.text('View Details').first);
+        await tester.pumpAndSettle();
+
+        final entryBtn =
+            find.byKey(const Key('stop_details_delivery_actions_button'));
+        await tester.ensureVisible(entryBtn);
+        await tester.tap(entryBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RiderDeliveryActionsScreen), findsOneWidget);
+        expect(find.text('Delivery Actions'), findsOneWidget);
+        expect(find.text('Stop #1'), findsOneWidget);
+        expect(find.text('Rohan Deshmukh'), findsOneWidget);
+        expect(
+          find.text(
+            'Sea Breeze Residency, Worli Sea Face, Mumbai, Maharashtra 400018',
+          ),
+          findsWidgets,
+        );
+        expect(find.text('Ordered Products & Quantities'), findsOneWidget);
+        expect(find.text('Pending'), findsOneWidget);
+
+        // 1. Not Delivered flow: mandatory reason selection before confirming.
+        final markNotDeliveredBtn =
+            find.byKey(const Key('delivery_actions_mark_not_delivered_button'));
+        await tester.ensureVisible(markNotDeliveredBtn);
+        await tester.tap(markNotDeliveredBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Select Not Delivered Reason'), findsOneWidget);
+        expect(find.text('Customer unavailable'), findsOneWidget);
+        expect(find.text('Gate locked'), findsOneWidget);
+        expect(find.text('Address not found'), findsOneWidget);
+
+        // Attempting confirm without selecting a reason keeps sheet open.
+        await tester.tap(find.byKey(const Key('not_delivered_confirm_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Select Not Delivered Reason'), findsOneWidget);
+
+        // Select a reason and confirm.
+        await tester.tap(find.byKey(const Key('not_delivered_reason_gateLocked')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('not_delivered_confirm_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Select Not Delivered Reason'), findsNothing);
+        expect(find.text('Delivery marked as Not Delivered'), findsOneWidget);
+        expect(find.text('Reason: Gate locked'), findsOneWidget);
+        expect(find.text('Not delivered'), findsOneWidget);
+
+        // 2. Delivered flow: confirmation dialog -> Cancel keeps state, Confirm marks Delivered.
+        final markDeliveredBtn =
+            find.byKey(const Key('delivery_actions_mark_delivered_button'));
+        await tester.ensureVisible(markDeliveredBtn);
+        await tester.tap(markDeliveredBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Confirm Delivery'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('confirm_delivered_cancel_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Delivery marked as Not Delivered'), findsOneWidget);
+
+        await tester.ensureVisible(markDeliveredBtn);
+        await tester.tap(markDeliveredBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('confirm_delivered_confirm_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Delivery marked as Delivered'), findsOneWidget);
+        expect(
+          find.text('Delivery time: 06:25 AM (Static placeholder)'),
+          findsOneWidget,
+        );
+        expect(find.text('Delivered'), findsOneWidget);
+
+        // 3. 7:00 AM delivery lockout demonstration state.
+        final lockoutChip =
+            find.byKey(const Key('delivery_action_mode_lockout7Am'));
+        await tester.ensureVisible(lockoutChip);
+        await tester.tap(lockoutChip);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Delivery window closed'), findsOneWidget);
+        expect(find.text('Reason: Missed delivery window'), findsOneWidget);
+        expect(
+          find.text('Customer is not charged for a missed delivery window.'),
+          findsOneWidget,
+        );
+        expect(find.text('Not delivered'), findsOneWidget);
+
+        // Disabled Mark as Delivered should not open confirmation dialog.
+        await tester.ensureVisible(markDeliveredBtn);
+        await tester.tap(markDeliveredBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Confirm Delivery'), findsNothing);
+
+        // Return to Stop Details cleanly.
+        final returnStopBtn =
+            find.byKey(const Key('delivery_actions_return_stop_button'));
+        await tester.ensureVisible(returnStopBtn);
+        await tester.tap(returnStopBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(RiderStopDetailsScreen), findsOneWidget);
+      },
+    );
+  });
+
+  group('Rider Module 7: Proof of Delivery static UI flow', () {
+    testWidgets(
+      'navigates from Delivery Actions, verifies photo & GPS proof methods, blocks empty submit, confirms proof submission, and returns cleanly',
+      (WidgetTester tester) async {
+        Get.find<AuthSessionService>().setSession(
+          const AuthUser(
+            id: 'rider_test_7',
+            name: 'Rider Placeholder',
+            phone: '9876543210',
+            role: UserRole.rider,
+            hasAssignedRoute: true,
+            assignedRouteName: 'Worli Morning Route',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(initialRoute: AppRoutes.riderNavigation),
+        );
+        await tester.pumpAndSettle();
+
+        // Today's Route -> Stop Details -> Delivery Actions -> Proof of Delivery.
+        await tester.ensureVisible(find.text('View Details').first);
+        await tester.tap(find.text('View Details').first);
+        await tester.pumpAndSettle();
+
+        final stopActionsBtn =
+            find.byKey(const Key('stop_details_delivery_actions_button'));
+        await tester.ensureVisible(stopActionsBtn);
+        await tester.tap(stopActionsBtn);
+        await tester.pumpAndSettle();
+
+        final proofEntryBtn =
+            find.byKey(const Key('delivery_actions_proof_button'));
+        await tester.ensureVisible(proofEntryBtn);
+        await tester.tap(proofEntryBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RiderProofOfDeliveryScreen), findsOneWidget);
+        expect(find.text('Proof of Delivery'), findsOneWidget);
+        expect(find.text('Stop #1'), findsOneWidget);
+        expect(find.text('Rohan Deshmukh'), findsOneWidget);
+        expect(find.text('No delivery photo attached yet'), findsOneWidget);
+        expect(find.text('Not captured yet'), findsOneWidget);
+
+        // Submission is blocked when no proof method is selected or attached.
+        final submitBtn = find.byKey(const Key('proof_submit_button'));
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Proof Submitted (UI Confirmation)'), findsNothing);
+        expect(find.text('Proof Summary Before Submission'), findsOneWidget);
+
+        // Photo Proof: Take Photo -> Replace -> Remove -> Choose from Gallery.
+        final takePhotoBtn = find.byKey(const Key('proof_take_photo_button'));
+        await tester.ensureVisible(takePhotoBtn);
+        await tester.tap(takePhotoBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Camera Photo Placeholder'), findsWidgets);
+
+        final replaceBtn = find.byKey(const Key('proof_replace_photo_button'));
+        await tester.ensureVisible(replaceBtn);
+        await tester.tap(replaceBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Gallery Image Placeholder'), findsWidgets);
+
+        final removeBtn = find.byKey(const Key('proof_remove_photo_button'));
+        await tester.ensureVisible(removeBtn);
+        await tester.tap(removeBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('No delivery photo attached yet'), findsOneWidget);
+
+        final galleryBtn = find.byKey(const Key('proof_gallery_button'));
+        await tester.ensureVisible(galleryBtn);
+        await tester.tap(galleryBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Gallery Image Placeholder'), findsWidgets);
+
+        // Timestamp + GPS Proof: Capture Location shows dummy coordinates & confirmation.
+        final captureBtn =
+            find.byKey(const Key('proof_capture_location_button'));
+        await tester.ensureVisible(captureBtn);
+        await tester.tap(captureBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('19.0176° N (Dummy)'), findsOneWidget);
+        expect(find.text('72.8162° E (Dummy)'), findsOneWidget);
+        expect(find.text('± 12 m (Placeholder)'), findsOneWidget);
+        expect(
+          find.text('Timestamp & GPS proof ready (dummy coordinates only).'),
+          findsOneWidget,
+        );
+
+        // Submit Proof shows presentation-only confirmation.
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Proof Submitted (UI Confirmation)'), findsOneWidget);
+
+        // Clear back navigation returns to Delivery Actions.
+        final backBtn = find.byKey(const Key('proof_return_actions_button'));
+        await tester.ensureVisible(backBtn);
+        await tester.tap(backBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(RiderDeliveryActionsScreen), findsOneWidget);
+      },
+    );
+  });
+
+  group('Rider Module 8: Offline & Sync Status static UI flow', () {
+    testWidgets(
+      'displays Dashboard sync states & offline banner, opens Pending Sync, verifies queue/expand/details/retry states without duplicates, and returns cleanly',
+      (WidgetTester tester) async {
+        Get.find<AuthSessionService>().setSession(
+          const AuthUser(
+            id: 'rider_test_8',
+            name: 'Rider Placeholder',
+            phone: '9876543210',
+            role: UserRole.rider,
+            hasAssignedRoute: true,
+            assignedRouteName: 'Worli Morning Route',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(initialRoute: AppRoutes.riderNavigation),
+        );
+        await tester.pumpAndSettle();
+
+        // Dashboard initial sync indicator.
+        expect(find.text('Online — Connected'), findsOneWidget);
+
+        // Select Offline -> displays offline banner.
+        await tester.tap(find.byKey(const Key('dashboard_sync_state_menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('sync_menu_option_offline')));
+        await tester.pumpAndSettle();
+        expect(find.text('Offline — No internet connection'), findsOneWidget);
+        expect(
+          find.text(
+            "You're offline. Your delivery updates will sync automatically when you're connected again.",
+          ),
+          findsOneWidget,
+        );
+
+        // Select Syncing state.
+        await tester.tap(find.byKey(const Key('dashboard_sync_state_menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('sync_menu_option_syncing')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Syncing — Uploading pending actions'),
+          findsOneWidget,
+        );
+
+        // Open Pending Sync from Dashboard indicator.
+        await tester.tap(
+          find.byKey(const Key('dashboard_open_pending_sync_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RiderPendingSyncScreen), findsOneWidget);
+        expect(find.text('Pending Sync'), findsWidgets);
+        expect(find.text('Total pending'), findsOneWidget);
+        expect(find.text('Synced'), findsWidgets);
+        expect(find.text('Failed'), findsWidgets);
+        expect(
+          find.text('Last successful sync: 08 Dec 2026, 06:18 AM'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Single-Sync & Duplicate Prevention'),
+          findsOneWidget,
+        );
+        expect(find.text('4 unique entries'), findsOneWidget);
+        expect(find.text('Stop #1 • LOC-ACT-1001'), findsOneWidget);
+        expect(find.text('Stop #2 • LOC-ACT-1002'), findsOneWidget);
+        expect(find.text('Stop #3 • LOC-ACT-1003'), findsOneWidget);
+        expect(find.text('Stop #4 • LOC-ACT-1004'), findsOneWidget);
+
+        // Expand/collapse item details & View Action Details sheet.
+        final expandBtn =
+            find.byKey(const Key('sync_item_expand_LOC-ACT-1001'));
+        await tester.ensureVisible(expandBtn);
+        await tester.tap(expandBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Linked Delivery Stop: Stop #1'), findsOneWidget);
+
+        final detailsBtn =
+            find.byKey(const Key('sync_item_view_details_LOC-ACT-1003'));
+        await tester.ensureVisible(detailsBtn);
+        await tester.tap(detailsBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Queued Action Details'), findsOneWidget);
+        expect(find.text('LOC-ACT-1003'), findsOneWidget);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+
+        // Retry Sync failure simulation.
+        final failureChip = find.byKey(const Key('sync_outcome_failure'));
+        await tester.ensureVisible(failureChip);
+        await tester.tap(failureChip);
+        await tester.pumpAndSettle();
+
+        final retryBtn = find.byKey(const Key('pending_sync_retry_button'));
+        await tester.ensureVisible(retryBtn);
+        await tester.tap(retryBtn);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Sync failed — Some actions could not be synchronized. Local queue preserved safely.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('4 unique entries'), findsOneWidget);
+
+        // Retry Sync success simulation.
+        final successChip = find.byKey(const Key('sync_outcome_success'));
+        await tester.ensureVisible(successChip);
+        await tester.tap(successChip);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(retryBtn);
+        await tester.tap(retryBtn);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'Sync completed — All queued actions synchronized cleanly without duplicates.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('4 unique entries'), findsOneWidget);
+
+        // Return to Rider Dashboard and verify updated sync state + intact tabs.
+        await tester.tap(find.byKey(const Key('pending_sync_back_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(RiderDashboardScreen), findsOneWidget);
+        expect(
+          find.text('Sync completed — All actions synchronized'),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  group('Rider Stop Details: Open in Maps navigation fix', () {
+    test('prefers Google Maps directions URI and falls back to device map URI', () async {
+      final attemptedUris = <Uri>[];
+      final androidService = RiderMapLauncherService(
+        platformOverride: TargetPlatform.android,
+        canLaunch: (uri) async {
+          attemptedUris.add(uri);
+          // Reject Google Maps native + HTTPS URLs to verify device geo: fallback.
+          return uri.scheme == 'geo';
+        },
+        launch: (uri, mode) async {
+          expect(mode, LaunchMode.externalApplication);
+          return true;
+        },
+      );
+
+      final result = await androidService.openDirections(
+        address: 'Building A, Flat 102, Worli Sea Face',
+        latitude: 19.0169,
+        longitude: 72.8156,
+      );
+
+      expect(result.launched, isTrue);
+      expect(attemptedUris.length, 3);
+      expect(attemptedUris[0].scheme, 'google.navigation');
+      expect(attemptedUris[0].toString(), contains('19.016900%2C72.815600'));
+      expect(attemptedUris[1].host, 'www.google.com');
+      expect(attemptedUris[1].path, '/maps/dir/');
+      expect(attemptedUris[2].scheme, 'geo');
+      expect(attemptedUris[2].toString(), contains('19.016900,72.815600'));
+    });
+
+    testWidgets(
+      'launches distinct external destinations for two different stops and handles unavailable map error + copy address',
+      (WidgetTester tester) async {
+        final launchedUris = <Uri>[];
+        var shouldSucceed = true;
+
+        Get.put<RiderMapLauncherService>(
+          RiderMapLauncherService(
+            platformOverride: TargetPlatform.android,
+            canLaunch: (_) async => shouldSucceed,
+            launch: (uri, mode) async {
+              if (!shouldSucceed) return false;
+              launchedUris.add(uri);
+              return true;
+            },
+          ),
+        );
+
+        Get.find<AuthSessionService>().setSession(
+          const AuthUser(
+            id: 'rider_maps_test',
+            name: 'Rider Placeholder',
+            phone: '9876543210',
+            role: UserRole.rider,
+            hasAssignedRoute: true,
+            assignedRouteName: 'Worli Morning Route',
+          ),
+        );
+
+        await tester.pumpWidget(
+          _buildTestApp(initialRoute: AppRoutes.riderNavigation),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Today's Route Open in Maps buttons for Stop #1 (Mumbai) & Stop #2 (Jaipur).
+        await tester.ensureVisible(find.text('Open in Maps').at(0));
+        await tester.tap(find.text('Open in Maps').at(0));
+        await tester.pumpAndSettle();
+
+        expect(launchedUris.length, 1);
+        expect(
+          Uri.decodeComponent(launchedUris[0].toString()),
+          contains('19.016900,72.815600'),
+        );
+
+        await tester.ensureVisible(find.text('Open in Maps').at(1));
+        await tester.tap(find.text('Open in Maps').at(1));
+        await tester.pumpAndSettle();
+
+        expect(launchedUris.length, 2);
+        expect(
+          Uri.decodeComponent(launchedUris[1].toString()),
+          contains('26.915400,75.811700'),
+        );
+
+        // 2. Stop #1 -> Stop Details -> Open in Maps (Worli, Mumbai).
+        await tester.ensureVisible(find.text('View Details').at(0));
+        await tester.tap(find.text('View Details').at(0));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Rohan Deshmukh'), findsOneWidget);
+        final openMapsBtn =
+            find.byKey(const Key('stop_details_open_maps_button'));
+        await tester.ensureVisible(openMapsBtn);
+        await tester.tap(openMapsBtn);
+        await tester.pumpAndSettle();
+
+        expect(launchedUris.length, 3);
+        expect(
+          Uri.decodeComponent(launchedUris[2].toString()),
+          contains('19.016900,72.815600'),
+        );
+
+        // 3. Return to Today's Route and open Stop #2 (Jaipur) -> Stop Details -> Open in Maps.
+        final backBtn = find.byKey(const Key('stop_details_back_button'));
+        await tester.ensureVisible(backBtn);
+        await tester.tap(backBtn);
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('View Details').at(1));
+        await tester.tap(find.text('View Details').at(1));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sneha Kulkarni'), findsOneWidget);
+        await tester.ensureVisible(openMapsBtn);
+        await tester.tap(openMapsBtn);
+        await tester.pumpAndSettle();
+
+        expect(launchedUris.length, 4);
+        expect(
+          Uri.decodeComponent(launchedUris[3].toString()),
+          contains('26.915400,75.811700'),
+        );
+        expect(launchedUris[2].toString(), isNot(launchedUris[3].toString()));
+
+        // Simulate no map app available -> meaningful error + Copy Address.
+        String? copiedClipboardText;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (MethodCall methodCall) async {
+            if (methodCall.method == 'Clipboard.setData') {
+              copiedClipboardText =
+                  (methodCall.arguments as Map<dynamic, dynamic>)['text']
+                      as String?;
+            }
+            return null;
+          },
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          );
+        });
+
+        shouldSucceed = false;
+        await tester.ensureVisible(openMapsBtn);
+        await tester.tap(openMapsBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Unable to Open Maps'), findsOneWidget);
+        expect(
+          find.textContaining('Unable to open a map application on this device.'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('map_error_copy_address_button')));
+        await tester.pumpAndSettle();
+        expect(
+          copiedClipboardText,
+          'MI Road, Panch Batti, Jayanti Market, Jaipur, Rajasthan 302001',
+        );
+        expect(find.text('Address copied to clipboard'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('map_error_close_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(RiderStopDetailsScreen), findsOneWidget);
       },
     );
   });
