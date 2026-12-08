@@ -14,42 +14,42 @@ class SharedPrefService {
 
   /// Save a string value
   static Future<bool> setString(String key, String value) async {
-    return await _prefs!.setString(key, value);
+    return await _prefs?.setString(key, value) ?? false;
   }
 
   /// Get a string value
   static String? getString(String key) {
-    return _prefs!.getString(key);
+    return _prefs?.getString(key);
   }
 
   /// Save an int value
   static Future<bool> setInt(String key, int value) async {
-    return await _prefs!.setInt(key, value);
+    return await _prefs?.setInt(key, value) ?? false;
   }
 
   /// Get an int value
   static int? getInt(String key) {
-    return _prefs!.getInt(key);
+    return _prefs?.getInt(key);
   }
 
   /// Save a bool value
   static Future<bool> setBool(String key, bool value) async {
-    return await _prefs!.setBool(key, value);
+    return await _prefs?.setBool(key, value) ?? false;
   }
 
   /// Get a bool value
   static bool? getBool(String key) {
-    return _prefs!.getBool(key);
+    return _prefs?.getBool(key);
   }
 
   /// Remove a key
   static Future<bool> remove(String key) async {
-    return await _prefs!.remove(key);
+    return await _prefs?.remove(key) ?? false;
   }
 
   /// Clear all preferences
   static Future<bool> clear() async {
-    return await _prefs!.clear();
+    return await _prefs?.clear() ?? false;
   }
 
 }

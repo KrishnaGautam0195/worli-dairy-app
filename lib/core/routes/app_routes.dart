@@ -1,14 +1,30 @@
 class AppRoutes {
-  // splash & role selection
-  static const splash = '/';
-  static const roleSelection = '/roleSelection';
+  // root & platform entry points
+  static const root = '/';
+  static const splash = '/splash';
+  static const roleSelection = '/app';
+  static const roleSelectionLegacy = '/roleSelection';
   static const onboarding = '/onboarding';
+  static const notFound = '/not-found';
 
   // auth
   static const auth = '/auth';
   static const login = '/login';
   static const createUser = '/createUser';
   static const otpVerification = '/otpVerification';
+
+  // admin web portal
+  static const adminLogin = '/admin';
+  static const adminDashboard = '/admin/dashboard';
+  static const adminProducts = '/admin/products';
+  static const adminCustomers = '/admin/customers';
+  static const adminDemand = '/admin/demand';
+  static const adminRiders = '/admin/riders';
+  static const adminDeliveries = '/admin/deliveries';
+  static const adminOffers = '/admin/offers';
+  static const adminReports = '/admin/reports';
+  static const adminComplaints = '/admin/complaints';
+  static const adminSettings = '/admin/settings';
 
   // role portals
   static const consumerNavigation = '/consumerNavigation';
@@ -41,38 +57,6 @@ class AppRoutes {
   static const riderDeliveryActions = '/riderDeliveryActions';
   static const riderProofOfDelivery = '/riderProofOfDelivery';
   static const riderPendingSync = '/riderPendingSync';
-
-  // create partner module
-  static const createPartner = '/createPartner';
-
-  // dashboard
-  static const dashboard = '/dashboard';
-
-  // experience details module
-  static const experienceDetails = '/experienceDetails';
-  static const fulfillmentLocation = '/fulfillmentLocation';
-  static const searchLocation = '/searchLocation';
-
-  // bookings module
-  static const bookingDetails = '/bookingDetails';
-
-  // earnings module
-  static const myEarnings = '/myEarnings';
-  static const paymentHistory = '/paymentHistory';
-
-  // portfolio & documents
-  static const portfolio = '/portfolio';
-  static const documents = '/documents';
-
-  // account settings module
-  static const accountSettings = '/accountSettings';
-  static const editBusinessProfile = '/editBusinessProfile';
-  static const accountVerification = '/accountVerification';
-  static const applicationHistory = '/applicationHistory';
-  static const bankDetails = '/bankDetails';
-  static const aboutLegal = '/aboutLegal';
-  static const faqs = '/faqs';
-  static const deleteAccount = '/deleteAccount';
 }
 
 

@@ -1,26 +1,31 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'core/services/shared_pref_service.dart';
-import 'features/authentication/auth_session_service.dart';
 
+import 'core/services/shared_pref_service.dart';
+import 'features/admin/authentication/admin_auth_service.dart';
+import 'features/authentication/auth_session_service.dart';
 
 class Initializer {
   static Future<void> init() async {
     try {
       WidgetsFlutterBinding.ensureInitialized();
 
-      /// Manage status bar
-      // SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-      /// Manage status bar
-
       await SharedPrefService.init();
       if (!Get.isRegistered<AuthSessionService>()) {
         Get.put<AuthSessionService>(AuthSessionService(), permanent: true);
       }
+      if (!Get.isRegistered<AdminMockAuthService>()) {
+        Get.put<AdminMockAuthService>(
+          AdminMockAuthService(),
+          permanent: true,
+        );
+      }
 
-      // _initFirebase();
-      _initScreenPreference();
+      if (!kIsWeb) {
+        _initScreenPreference();
+      }
     } catch (err) {
       rethrow;
     }
@@ -32,13 +37,4 @@ class Initializer {
       DeviceOrientation.portraitDown,
     ]);
   }
-
-  /*static Future<void> _initFirebase() async {
-    await Firebase.initializeApp(
-      name: "Worli Dairy",
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    await PushNotificationService().init();
-  }*/
 }
