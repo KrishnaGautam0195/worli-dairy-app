@@ -31,8 +31,44 @@ class AdminProductsScreen extends StatefulWidget {
 class _AdminProductsScreenState extends State<AdminProductsScreen> {
   final TextEditingController _searchController = TextEditingController();
 
-  late final AdminProductRepository _repository =
+  late final Object _repository =
       widget.repository ?? SupabaseAdminProductRepository();
+
+  Future<List<AdminProductModel>> _fetchProducts() {
+    final repository = _repository;
+    if (repository is AsyncAdminProductRepository) {
+      return repository.loadProducts();
+    }
+    return Future.value((repository as AdminProductRepository).loadProducts());
+  }
+
+  Future<void> _createProduct(AdminProductModel product) async {
+    final repository = _repository;
+    if (repository is AsyncAdminProductRepository) {
+      await repository.addProduct(product);
+    } else {
+      (repository as AdminProductRepository).addProduct(product);
+    }
+  }
+
+  Future<void> _saveProduct(AdminProductModel product) async {
+    final repository = _repository;
+    if (repository is AsyncAdminProductRepository) {
+      await repository.updateProduct(product);
+    } else {
+      (repository as AdminProductRepository).updateProduct(product);
+    }
+  }
+
+  Future<void> _changeProductStatus(String id, bool active) async {
+    final repository = _repository;
+    if (repository is AsyncAdminProductRepository) {
+      await repository.setProductActive(productId: id, isActive: active);
+    } else {
+      (repository as AdminProductRepository)
+          .setProductActive(productId: id, isActive: active);
+    }
+  }
   List<AdminProductModel> _products = [];
   bool _isLoading = true;
   String? _loadError;
@@ -46,7 +82,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
   Future<void> _loadProducts() async {
     setState(() { _isLoading = true; _loadError = null; });
     try {
-      final products = await _repository.loadProducts();
+      final products = await _fetchProducts();
       if (!mounted) return;
       setState(() { _products = products; _isLoading = false; });
     } catch (error) {
@@ -189,7 +225,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
 
     if (!mounted || created == null) return;
     try {
-      await _repository.addProduct(created);
+      await _createProduct(created);
       await _loadProducts();
       if (mounted) _showFeedbackMessage('${created.name} added to product list.');
     } catch (error) {
@@ -215,7 +251,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
     }
 
     try {
-      await _repository.updateProduct(updated);
+      await _saveProduct(updated);
       await _loadProducts();
       if (mounted) _showFeedbackMessage('${updated.name} updated successfully.');
     } catch (error) {
@@ -294,7 +330,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
     if (index == -1) return;
 
     try {
-      await _repository.setProductActive(productId: product.id, isActive: willActivate);
+      await _changeProductStatus(product.id, willActivate);
       await _loadProducts();
       if (mounted) _showFeedbackMessage(
         '${product.name} marked as ${willActivate ? 'Active' : 'Inactive'}.',
