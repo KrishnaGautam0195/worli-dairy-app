@@ -55,11 +55,7 @@ enum RiderQueueItemSyncStatus {
     color: AppColors.pending,
     icon: Icons.schedule_rounded,
   ),
-  syncing(
-    label: 'Syncing',
-    color: AppColors.info,
-    icon: Icons.sync_rounded,
-  ),
+  syncing(label: 'Syncing', color: AppColors.info, icon: Icons.sync_rounded),
   synced(
     label: 'Synced',
     color: AppColors.delivered,
@@ -139,7 +135,8 @@ class RiderQueuedActionItem {
       localReference: 'LOC-ACT-1001',
       stopNumber: 1,
       customerName: 'Rohan Deshmukh',
-      deliveryAddress: 'Building A, Flat 102, Sea Breeze Residency, Worli Sea Face',
+      deliveryAddress:
+          'Building A, Flat 102, Sea Breeze Residency, Worli Sea Face',
       actionType: 'Delivered',
       actionDateTime: '08 Dec 2026 • 06:22 AM',
       syncStatus: RiderQueueItemSyncStatus.pending,
@@ -153,7 +150,8 @@ class RiderQueuedActionItem {
       actionType: 'Delivered',
       actionDateTime: '08 Dec 2026 • 06:26 AM',
       syncStatus: RiderQueueItemSyncStatus.syncing,
-      detailNote: 'Buffalo Milk (1 × 1 L) • Timestamp + GPS placeholder included',
+      detailNote:
+          'Buffalo Milk (1 × 1 L) • Timestamp + GPS placeholder included',
     ),
     RiderQueuedActionItem(
       localReference: 'LOC-ACT-1003',
@@ -164,7 +162,8 @@ class RiderQueuedActionItem {
       actionDateTime: '08 Dec 2026 • 06:31 AM',
       syncStatus: RiderQueueItemSyncStatus.failed,
       detailNote: 'Reason: Gate locked • Toned Milk (2 × 500 ml)',
-      failureMessage: 'Temporary timeout during offline upload retry (UI preview).',
+      failureMessage:
+          'Temporary timeout during offline upload retry (UI preview).',
     ),
     RiderQueuedActionItem(
       localReference: 'LOC-ACT-1004',
@@ -174,7 +173,8 @@ class RiderQueuedActionItem {
       actionType: 'Delivered',
       actionDateTime: '08 Dec 2026 • 06:14 AM',
       syncStatus: RiderQueueItemSyncStatus.synced,
-      detailNote: 'A2 Gir Cow Milk (1 × 1 L) • Synchronized once via unique reference',
+      detailNote:
+          'A2 Gir Cow Milk (1 × 1 L) • Synchronized once via unique reference',
     ),
   ];
 }

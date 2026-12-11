@@ -7,7 +7,7 @@ import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/base_text.dart';
-import '../../models/subscription_presentation_item.dart';
+import '../../models/consumer_models.dart';
 import '../widgets/consumer_dashboard_widgets.dart';
 import 'subscriptions_controller.dart';
 
@@ -34,19 +34,20 @@ class ConsumerSubscriptionsScreen
         ),
       ),
       actions: [
-        Obx(
-          () => TextButton(
-            key: const Key('subscriptions_toggle_empty_button'),
-            onPressed: controller.toggleEmptyPreview,
-            child: BaseText(
-              value: controller.showEmptyPreview.value
-                  ? 'Show Placeholder'
-                  : 'Empty View',
-              showTranslation: false,
-              style: semiBoldTextStyle(
-                fontSize: fontSize12,
-                color: AppColors.primary,
-              ),
+        TextButton.icon(
+          key: const Key('subscriptions_create_button'),
+          onPressed: controller.openCreateSubscription,
+          icon: const Icon(
+            Icons.add_rounded,
+            size: 18,
+            color: AppColors.primary,
+          ),
+          label: BaseText(
+            value: 'New Plan',
+            showTranslation: false,
+            style: semiBoldTextStyle(
+              fontSize: fontSize13,
+              color: AppColors.primary,
             ),
           ),
         ),
@@ -61,25 +62,41 @@ class ConsumerSubscriptionsScreen
   @override
   Widget body(BuildContext context) {
     return Obx(() {
-      if (controller.showEmptyPreview.value) {
+      if (controller.isLoading.value && controller.subscriptions.isEmpty) {
+        return const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        );
+      }
+
+      if (controller.errorMessage.value != null &&
+          controller.subscriptions.isEmpty) {
+        return _buildErrorState(controller.errorMessage.value!);
+      }
+
+      if (controller.subscriptions.isEmpty) {
         return _buildEmptyState();
       }
 
-      return SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...controller.placeholderSubscriptions.map(
-                  (item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: _buildSubscriptionCard(item),
-                  ),
-                ),
-              ],
+      return RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: controller.loadSubscriptions,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: controller.subscriptions
+                    .map(
+                      (item) => Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: _buildSubscriptionCard(item),
+                      ),
+                    )
+                    .toList(),
+              ),
             ),
           ),
         ),
@@ -87,7 +104,7 @@ class ConsumerSubscriptionsScreen
     });
   }
 
-  Widget _buildSubscriptionCard(SubscriptionPresentationItem item) {
+  Widget _buildSubscriptionCard(ConsumerSubscription item) {
     return ConsumerDashboardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,16 +113,16 @@ class ConsumerSubscriptionsScreen
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                height: 54,
-                width: 54,
+                height: 50,
+                width: 50,
                 decoration: BoxDecoration(
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: AppColors.border),
                 ),
-                child: Icon(
-                  item.icon,
-                  size: 26,
+                child: const Icon(
+                  Icons.local_drink_rounded,
+                  size: 24,
                   color: AppColors.primary,
                 ),
               ),
@@ -134,15 +151,15 @@ class ConsumerSubscriptionsScreen
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.accent.withValues(alpha: 0.35),
+                            color: item.status.color.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: BaseText(
-                            value: item.statusDisplay,
+                            value: item.status.label,
                             showTranslation: false,
                             style: semiBoldTextStyle(
                               fontSize: fontSize11,
-                              color: AppColors.textPrimary,
+                              color: item.status.color,
                             ),
                           ),
                         ),
@@ -150,162 +167,62 @@ class ConsumerSubscriptionsScreen
                     ),
                     const SizedBox(height: 6),
                     BaseText(
-                      value: '${item.quantityDisplay}  •  ${item.unit}',
+                      value:
+                          'Qty: ${item.quantity} ${item.productUnit}  •  ${item.frequency.label}',
                       showTranslation: false,
-                      style: mediumTextStyle(
+                      style: regularTextStyle(
                         fontSize: fontSize13,
                         color: AppColors.textSecondary,
                       ),
                     ),
+                    if (item.startDate != null) ...[
+                      const SizedBox(height: 2),
+                      BaseText(
+                        value:
+                            'Start: ${IstTimeUtils.formatDisplayDate(item.startDate)}',
+                        showTranslation: false,
+                        style: regularTextStyle(
+                          fontSize: fontSize12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Column(
-              children: [
-                _buildDetailRow(
-                  icon: Icons.autorenew_rounded,
-                  label: 'Frequency',
-                  value: item.frequencyDisplay,
-                ),
-                const SizedBox(height: 8),
-                _buildDetailRow(
-                  icon: Icons.calendar_today_outlined,
-                  label: 'Start Date',
-                  value: item.startDateDisplay,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 42,
-                  child: OutlinedButton(
-                    key: const Key('subscription_view_details_button'),
-                    onPressed: () => controller.openSubscriptionDetails(item),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      side: const BorderSide(color: AppColors.primary),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: BaseText(
-                      value: 'View Details',
-                      showTranslation: false,
-                      style: semiBoldTextStyle(
-                        fontSize: fontSize13,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: AppButton(
-                  key: const Key('subscription_manage_button'),
-                  text: 'Manage',
-                  height: 42,
-                  borderRadius: 10,
-                  backgroundColor: AppColors.primary,
-                  textColor: AppColors.surface,
-                  onPressed: () => controller.openSubscriptionDetails(item),
-                ),
-              ),
-            ],
+          const SizedBox(height: 12),
+          AppButton(
+            key: Key('subscription_manage_${item.id}'),
+            text: 'View & Manage',
+            height: 42,
+            borderRadius: 12,
+            backgroundColor: AppColors.primary,
+            textColor: AppColors.surface,
+            onPressed: () => controller.openSubscriptionDetails(item),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDetailRow({
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
-    return Row(
-      children: [
-        Icon(icon, size: 15, color: AppColors.primary),
-        const SizedBox(width: 8),
-        BaseText(
-          value: '$label: ',
-          showTranslation: false,
-          style: mediumTextStyle(
-            fontSize: fontSize12,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        Expanded(
-          child: BaseText(
-            value: value,
-            showTranslation: false,
-            style: semiBoldTextStyle(
-              fontSize: fontSize12,
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEmptyState() {
+  Widget _buildErrorState(String message) {
     return Center(
-      child: SingleChildScrollView(
+      child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(maxWidth: 420),
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
-          ),
+        child: ConsumerDashboardCard(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                height: 60,
-                width: 60,
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.28),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Icon(
-                  Icons.autorenew_rounded,
-                  size: 30,
-                  color: AppColors.primary,
-                ),
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 36,
+                color: AppColors.error,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               BaseText(
-                value: 'No Subscriptions Yet',
-                showTranslation: false,
-                textAlign: TextAlign.center,
-                style: boldTextStyle(
-                  fontSize: fontSize18,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              BaseText(
-                value:
-                    'Start a daily, alternate-day, or custom weekday dairy subscription.',
+                value: message,
                 showTranslation: false,
                 textAlign: TextAlign.center,
                 style: regularTextStyle(
@@ -313,12 +230,61 @@ class ConsumerSubscriptionsScreen
                   color: AppColors.textSecondary,
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
               AppButton(
-                key: const Key('empty_create_subscription_button'),
+                text: 'Retry',
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                borderRadius: 12,
+                backgroundColor: AppColors.primary,
+                textColor: AppColors.surface,
+                onPressed: controller.loadSubscriptions,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConsumerDashboardCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.autorenew_rounded,
+                size: 38,
+                color: AppColors.primary,
+              ),
+              const SizedBox(height: 12),
+              BaseText(
+                value: 'No Subscriptions Yet',
+                showTranslation: false,
+                style: boldTextStyle(
+                  fontSize: fontSize17,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              BaseText(
+                value: 'Start a recurring dairy subscription tailored to your morning routine.',
+                showTranslation: false,
+                textAlign: TextAlign.center,
+                style: regularTextStyle(
+                  fontSize: fontSize13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              AppButton(
+                key: const Key('subscriptions_empty_create_button'),
                 text: 'Create Subscription',
-                width: double.infinity,
                 height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 borderRadius: 12,
                 backgroundColor: AppColors.primary,
                 textColor: AppColors.surface,
@@ -329,45 +295,5 @@ class ConsumerSubscriptionsScreen
         ),
       ),
     );
-  }
-
-  @override
-  Widget? bottomNavigationBar(BuildContext context) {
-    return Obx(() {
-      if (controller.showEmptyPreview.value) {
-        return const SizedBox.shrink();
-      }
-      return Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: AppButton(
-                key: const Key('subscriptions_create_button'),
-                text: 'Create Subscription',
-                width: double.infinity,
-                height: 48,
-                borderRadius: 12,
-                backgroundColor: AppColors.primary,
-                textColor: AppColors.surface,
-                leadingIcon: const Icon(
-                  Icons.add_rounded,
-                  size: 20,
-                  color: AppColors.surface,
-                ),
-                onPressed: controller.openCreateSubscription,
-              ),
-            ),
-          ),
-        ),
-      );
-    });
   }
 }

@@ -137,8 +137,7 @@ class RiderStopPresentationItem {
     RiderStopPresentationItem(
       stopNumber: 4,
       customerNamePlaceholder: 'Meera Patel',
-      addressPlaceholder:
-          'CG Road, Navrangpura, Ahmedabad, Gujarat 380009',
+      addressPlaceholder: 'CG Road, Navrangpura, Ahmedabad, Gujarat 380009',
       latitude: 23.0285,
       longitude: 72.5594,
       products: [

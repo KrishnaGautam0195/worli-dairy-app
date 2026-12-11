@@ -55,8 +55,7 @@ class AdminAddProductScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             BaseText(
-                              value:
-                                  'Create a new dairy product with category, unit, INR price, and availability.',
+                              value: 'Create a new dairy product with category, unit, INR price, and availability.',
                               showTranslation: false,
                               style: regularTextStyle(
                                 fontSize: fontSize13,

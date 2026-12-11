@@ -9,9 +9,6 @@ class ConsumerEditProfileController extends GetxController {
   final TextEditingController nameController = TextEditingController();
   final TextEditingController phoneController = TextEditingController();
 
-  final RxString nameError = ''.obs;
-  final RxBool isSaved = false.obs;
-
   @override
   void onInit() {
     super.onInit();
@@ -25,26 +22,5 @@ class ConsumerEditProfileController extends GetxController {
     nameController.dispose();
     phoneController.dispose();
     super.onClose();
-  }
-
-  void onNameChanged(String value) {
-    if (nameError.isNotEmpty) {
-      nameError.value = '';
-    }
-  }
-
-  void saveChanges() {
-    if (nameController.text.trim().isEmpty) {
-      nameError.value = 'Please enter your name.';
-      return;
-    }
-
-    nameError.value = '';
-    isSaved.value = true;
-  }
-
-  void done() {
-    isSaved.value = false;
-    Get.back();
   }
 }

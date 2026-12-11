@@ -7,7 +7,7 @@ import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/base_text.dart';
-import '../../models/rider_sync_status_models.dart';
+import '../widgets/rider_route_widgets.dart';
 import '../widgets/rider_sync_status_widgets.dart';
 import 'pending_sync_controller.dart';
 
@@ -33,7 +33,7 @@ class RiderPendingSyncScreen extends BaseView<RiderPendingSyncController> {
         ),
       ),
       title: BaseText(
-        value: 'Pending Sync',
+        value: 'Offline & Pending Sync',
         showTranslation: false,
         style: boldTextStyle(
           fontSize: fontSize22,
@@ -41,16 +41,11 @@ class RiderPendingSyncScreen extends BaseView<RiderPendingSyncController> {
         ),
       ),
       actions: [
-        TextButton(
-          key: const Key('pending_sync_reset_button'),
-          onPressed: controller.resetSampleQueue,
-          child: Text(
-            'Reset',
-            style: semiBoldTextStyle(
-              fontSize: fontSize13,
-              color: AppColors.primary,
-            ),
-          ),
+        IconButton(
+          key: const Key('pending_sync_refresh_button'),
+          tooltip: 'Refresh Server Status',
+          onPressed: controller.refreshServerReconciliation,
+          icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
         ),
       ],
     );
@@ -61,179 +56,149 @@ class RiderPendingSyncScreen extends BaseView<RiderPendingSyncController> {
     return SafeArea(
       top: false,
       child: Obx(() {
-        final items = controller.queueItems.toList();
-        final outcome = controller.simulatedOutcome.value;
-        final feedback = controller.syncFeedbackMessage.value;
-        final feedbackIsError = controller.syncFeedbackIsError.value;
+        final localItems = controller.localItems;
+        final serverItems = controller.serverEvents.toList();
+        final feedback = controller.syncFeedbackMessage;
+        final feedbackIsError = controller.syncFeedbackIsError;
         // Read observable set length to subscribe Obx to item expand toggles.
-        final _ = controller.expandedRefs.length;
+        final _ = controller.expandedIds.length;
 
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  RiderPendingSyncSummaryCard(
-                    pendingCount: controller.pendingCount,
-                    syncedCount: controller.syncedCount,
-                    failedCount: controller.failedCount,
-                    lastSyncTime: controller.lastSyncTime.value,
-                    connectionStatus: controller.connectionStatus,
-                  ),
-                  const SizedBox(height: 12),
-                  const RiderDuplicatePreventionNoticeCard(),
-                  const SizedBox(height: 14),
-                  BaseText(
-                    value: 'Retry Demonstration Mode',
-                    showTranslation: false,
-                    style: semiBoldTextStyle(
-                      fontSize: fontSize12,
-                      color: AppColors.textSecondary,
+        return RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: controller.refreshServerReconciliation,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    RiderPendingSyncSummaryCard(
+                      pendingCount: controller.pendingCount,
+                      awaitingReconciliationCount:
+                          controller.awaitingReconciliationCount,
+                      syncedCount: controller.syncedCount,
+                      failedOrConflictCount: controller.failedOrConflictCount,
+                      lastSyncTime: controller.lastSyncTime,
+                      connectionStatus: controller.connectionStatus,
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: RiderSimulatedRetryOutcome.values.map((mode) {
-                      final isSelected = mode == outcome;
-                      return InkWell(
-                        key: Key('sync_outcome_${mode.name}'),
-                        onTap: () => controller.setSimulatedOutcome(mode),
-                        borderRadius: BorderRadius.circular(999),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primary
-                                : AppColors.surface,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.primary
-                                  : AppColors.border,
-                            ),
-                          ),
-                          child: BaseText(
-                            value: mode.label,
-                            showTranslation: false,
-                            style: semiBoldTextStyle(
-                              fontSize: fontSize12,
-                              color: isSelected
-                                  ? AppColors.surface
-                                  : AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  AppButton(
-                    key: const Key('pending_sync_retry_button'),
-                    text: 'Retry Sync',
-                    width: double.infinity,
-                    height: 48,
-                    borderRadius: 12,
-                    leadingIcon: const Icon(
-                      Icons.sync_rounded,
-                      size: 19,
-                      color: AppColors.surface,
-                    ),
-                    onPressed: controller.retrySync,
-                  ),
-                  if (feedback != null) ...[
                     const SizedBox(height: 12),
-                    Container(
-                      key: const Key('pending_sync_feedback_banner'),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: (feedbackIsError
-                                ? AppColors.notDelivered
-                                : AppColors.delivered)
-                            .withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: (feedbackIsError
-                                  ? AppColors.notDelivered
-                                  : AppColors.delivered)
-                              .withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            feedbackIsError
-                                ? Icons.error_outline_rounded
-                                : Icons.check_circle_outline_rounded,
-                            size: 19,
-                            color: feedbackIsError
-                                ? AppColors.notDelivered
-                                : AppColors.delivered,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: BaseText(
-                              value: feedback,
-                              showTranslation: false,
-                              style: semiBoldTextStyle(
-                                fontSize: fontSize13,
-                                color: feedbackIsError
-                                    ? AppColors.notDelivered
-                                    : AppColors.delivered,
-                                height: 1.35,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    const RiderDuplicatePreventionNoticeCard(),
+                    const SizedBox(height: 14),
+                    AppButton(
+                      key: const Key('pending_sync_retry_button'),
+                      text: controller.isSyncing
+                          ? 'Synchronizing...'
+                          : 'Retry Sync Now',
+                      height: 50,
+                      borderRadius: 14,
+                      isLoading: controller.isSyncing,
+                      onPressed: controller.isSyncing
+                          ? null
+                          : controller.retrySync,
                     ),
-                  ],
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: BaseText(
-                          value: 'Queued Delivery Actions',
-                          showTranslation: false,
-                          style: boldTextStyle(
-                            fontSize: fontSize16,
-                            color: AppColors.textPrimary,
+                    if (controller.syncedCount > 0) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        key: const Key('pending_sync_clear_synced_button'),
+                        onPressed: controller.clearConfirmedSynced,
+                        child: Text(
+                          'Clear Confirmed Local Entries',
+                          style: semiBoldTextStyle(
+                            fontSize: fontSize13,
+                            color: AppColors.primary,
                           ),
-                        ),
-                      ),
-                      BaseText(
-                        value: '${items.length} unique entries',
-                        showTranslation: false,
-                        style: semiBoldTextStyle(
-                          fontSize: fontSize12,
-                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 10),
-                  ...items.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: RiderQueuedActionCard(
-                        item: item,
-                        isExpanded: controller.isExpanded(item.localReference),
-                        onToggleExpand: () =>
-                            controller.toggleExpanded(item.localReference),
-                        onViewDetails: () =>
-                            controller.openActionDetails(item),
+                    if (feedback != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        key: const Key('pending_sync_feedback_banner'),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color:
+                              (feedbackIsError
+                                      ? AppColors.notDelivered
+                                      : AppColors.delivered)
+                                  .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color:
+                                (feedbackIsError
+                                        ? AppColors.notDelivered
+                                        : AppColors.delivered)
+                                    .withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: BaseText(
+                          value: feedback,
+                          showTranslation: false,
+                          style: semiBoldTextStyle(
+                            fontSize: fontSize13,
+                            color: feedbackIsError
+                                ? AppColors.notDelivered
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    BaseText(
+                      value: 'Local Offline Queue (${localItems.length})',
+                      showTranslation: false,
+                      style: boldTextStyle(
+                        fontSize: fontSize16,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    if (localItems.isEmpty)
+                      const RiderRouteMessageStateCard(
+                        icon: Icons.cloud_done_outlined,
+                        title: 'No locally queued actions',
+                        description: 'Delivery actions captured while offline will be saved here with a unique client_event_id and synced safely when connected.',
+                        badgeText: 'Local Queue Empty',
+                      )
+                    else
+                      ...localItems.map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: RiderQueuedEventCard(
+                            item: item,
+                            isExpanded: controller.isExpanded(
+                              item.clientEventId,
+                            ),
+                            onToggleExpand: () =>
+                                controller.toggleExpanded(item.clientEventId),
+                            onViewDetails: () =>
+                                controller.openActionDetails(item),
+                          ),
+                        ),
+                      ),
+                    if (serverItems.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      BaseText(
+                        value:
+                            'Server Offline Events & Reconciliation (${serverItems.length})',
+                        showTranslation: false,
+                        style: boldTextStyle(
+                          fontSize: fontSize16,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ...serverItems.map(
+                        (ev) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: RiderServerOfflineEventCard(event: ev),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),

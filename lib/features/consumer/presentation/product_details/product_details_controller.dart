@@ -1,24 +1,29 @@
 import 'package:get/get.dart';
 
 import '../../../../core/routes/app_routes.dart';
-import '../../models/product_sample_item.dart';
-import '../dashboard/products/products_controller.dart';
+import '../../models/consumer_models.dart';
 
 class ConsumerProductDetailsController extends GetxController {
-  late final ProductSampleItem product;
+  final Rxn<ConsumerProduct> product = Rxn<ConsumerProduct>();
 
   @override
   void onInit() {
     super.onInit();
     final args = Get.arguments;
-    if (args is ProductSampleItem) {
-      product = args;
-    } else {
-      product = ConsumerProductsController.sampleProducts.first;
+    if (args is ConsumerProduct) {
+      product.value = args;
     }
   }
 
   void onSubscribeTap() {
-    Get.toNamed(AppRoutes.consumerCreateSubscription, arguments: product);
+    final item = product.value;
+    if (item == null) return;
+    Get.toNamed(AppRoutes.consumerCreateSubscription, arguments: item);
+  }
+
+  void onOrderAddonTap() {
+    final item = product.value;
+    if (item == null) return;
+    Get.toNamed(AppRoutes.consumerOneTimeAddon, arguments: item);
   }
 }

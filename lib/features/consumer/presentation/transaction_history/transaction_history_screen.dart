@@ -5,9 +5,10 @@ import '../../../../core/base_view/base_view.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/base_text.dart';
+import '../../models/consumer_models.dart';
 import '../widgets/consumer_dashboard_widgets.dart';
-import '../widgets/wallet_ui_widgets.dart';
 import 'transaction_history_controller.dart';
 
 class ConsumerTransactionHistoryScreen
@@ -32,24 +33,6 @@ class ConsumerTransactionHistoryScreen
           color: AppColors.textPrimary,
         ),
       ),
-      actions: [
-        Obx(
-          () => TextButton(
-            key: const Key('transactions_toggle_empty_button'),
-            onPressed: controller.toggleEmptyPreview,
-            child: BaseText(
-              value: controller.showEmptyPreview.value
-                  ? 'Show Examples'
-                  : 'Empty View',
-              showTranslation: false,
-              style: semiBoldTextStyle(
-                fontSize: fontSize12,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-        ),
-      ],
       bottom: const PreferredSize(
         preferredSize: Size.fromHeight(1),
         child: Divider(height: 1, thickness: 1, color: AppColors.border),
@@ -61,88 +44,183 @@ class ConsumerTransactionHistoryScreen
   Widget body(BuildContext context) {
     return SafeArea(
       child: Obx(() {
-        if (controller.showEmptyPreview.value) {
+        if (controller.isLoading.value &&
+            controller.overview.value.transactions.isEmpty) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          );
+        }
+
+        if (controller.errorMessage.value != null &&
+            controller.overview.value.transactions.isEmpty) {
           return Center(
-            child: SingleChildScrollView(
+            child: Padding(
               padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: ConsumerDashboardCard(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        height: 56,
-                        width: 56,
-                        decoration: BoxDecoration(
-                          color: AppColors.accent.withValues(alpha: 0.28),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: const Icon(
-                          Icons.receipt_long_outlined,
-                          size: 28,
-                          color: AppColors.primary,
-                        ),
+              child: ConsumerDashboardCard(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_rounded,
+                      size: 36,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(height: 10),
+                    BaseText(
+                      value: controller.errorMessage.value!,
+                      showTranslation: false,
+                      textAlign: TextAlign.center,
+                      style: regularTextStyle(
+                        fontSize: fontSize13,
+                        color: AppColors.textSecondary,
                       ),
-                      const SizedBox(height: 14),
-                      BaseText(
-                        value: 'No Transactions Yet',
-                        showTranslation: false,
-                        textAlign: TextAlign.center,
-                        style: boldTextStyle(
-                          fontSize: fontSize17,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      BaseText(
-                        value:
-                            'Wallet recharges, delivery deductions, and offer credits will appear here once connected to the backend.',
-                        showTranslation: false,
-                        textAlign: TextAlign.center,
-                        style: regularTextStyle(
-                          fontSize: fontSize13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 14),
+                    AppButton(
+                      text: 'Retry',
+                      height: 42,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      borderRadius: 12,
+                      backgroundColor: AppColors.primary,
+                      textColor: AppColors.surface,
+                      onPressed: controller.loadHistory,
+                    ),
+                  ],
                 ),
               ),
             ),
           );
         }
 
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  BaseText(
-                    value: 'Presentation-only statement category examples',
-                    showTranslation: false,
-                    style: mediumTextStyle(
-                      fontSize: fontSize12,
-                      color: AppColors.textSecondary,
+        final txs = controller.overview.value.transactions;
+        if (txs.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: ConsumerDashboardCard(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.receipt_long_outlined,
+                      size: 36,
+                      color: AppColors.primary,
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  ...controller.categoryPlaceholders.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: WalletTransactionRow(
-                        item: item,
-                        onTap: () => controller.openTransactionDetails(item),
+                    const SizedBox(height: 10),
+                    BaseText(
+                      value: 'No Transactions Yet',
+                      showTranslation: false,
+                      style: boldTextStyle(
+                        fontSize: fontSize16,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    BaseText(
+                      value: 'Your historical wallet credits and debits will appear here.',
+                      showTranslation: false,
+                      textAlign: TextAlign.center,
+                      style: regularTextStyle(
+                        fontSize: fontSize13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        return RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: controller.loadHistory,
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            itemCount: txs.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              final tx = txs[index];
+              final color = tx.isCredit
+                  ? AppColors.walletCredit
+                  : AppColors.walletDebit;
+              final sign = tx.isCredit ? '+' : '-';
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: ConsumerDashboardCard(
+                    padding: const EdgeInsets.all(14),
+                    child: InkWell(
+                      onTap: () => controller.openTransactionDetails(tx),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                BaseText(
+                                  value: tx.displayType,
+                                  showTranslation: false,
+                                  style: semiBoldTextStyle(
+                                    fontSize: fontSize14,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                BaseText(
+                                  value: tx.reason,
+                                  showTranslation: false,
+                                  style: regularTextStyle(
+                                    fontSize: fontSize12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                BaseText(
+                                  value: IstTimeUtils.formatDisplayDateTime(
+                                    tx.createdAt,
+                                  ),
+                                  showTranslation: false,
+                                  style: regularTextStyle(
+                                    fontSize: fontSize11,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              BaseText(
+                                value:
+                                    '$sign${InrFormatter.formatPaise(tx.amountPaise.abs())}',
+                                showTranslation: false,
+                                style: boldTextStyle(
+                                  fontSize: fontSize15,
+                                  color: color,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              BaseText(
+                                value:
+                                    'Bal: ${InrFormatter.formatPaise(tx.balanceAfterPaise)}',
+                                showTranslation: false,
+                                style: regularTextStyle(
+                                  fontSize: fontSize11,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           ),
         );
       }),

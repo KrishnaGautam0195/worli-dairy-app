@@ -7,6 +7,7 @@ import '../../core/routes/app_routes.dart';
 import 'auth_models.dart';
 import 'auth_repository.dart';
 import 'auth_session_service.dart';
+import 'supabase_auth_repository.dart';
 
 class AuthController extends GetxController {
   final AuthRepository _authRepository;
@@ -15,9 +16,14 @@ class AuthController extends GetxController {
   AuthController({
     AuthRepository? authRepository,
     AuthSessionService? sessionService,
-  })  : _authRepository = authRepository ?? MockAuthRepository(),
-        _sessionService = sessionService ?? Get.find<AuthSessionService>();
+  }) : _authRepository =
+           authRepository ??
+           (Get.isRegistered<AuthRepository>()
+               ? Get.find<AuthRepository>()
+               : SupabaseAuthRepository()),
+       _sessionService = sessionService ?? Get.find<AuthSessionService>();
 
+  static const String demoSandboxOtp = '123456';
   static const int _resendCooldownSeconds = 30;
   static final RegExp _indianPhoneRegex = RegExp(r'^[6-9]\d{9}$');
 
@@ -153,7 +159,7 @@ class AuthController extends GetxController {
       }
       _startResendCountdown();
       resendNotice.value =
-          'Mock OTP ${MockAuthRepository.mockOtp} sent to $formattedPhone.';
+          'A 6-digit verification code has been requested for $formattedPhone.';
     } finally {
       isRequestingOtp.value = false;
     }
@@ -185,6 +191,11 @@ class AuthController extends GetxController {
       }
 
       final user = result.user!;
+      if (!user.isActive) {
+        otpError.value =
+            'Your account is inactive. Please contact Worli Dairy support.';
+        return;
+      }
       if (user.role != selectedRole) {
         otpError.value = 'Authenticated role does not match selected role.';
         return;
@@ -196,10 +207,16 @@ class AuthController extends GetxController {
       await Future<void>.delayed(const Duration(milliseconds: 350));
 
       _resendTimer?.cancel();
-      if (user.role == UserRole.consumer) {
-        Get.offAllNamed(AppRoutes.consumerNavigation);
-      } else {
-        Get.offAllNamed(AppRoutes.riderNavigation);
+      switch (user.role) {
+        case UserRole.consumer:
+          Get.offAllNamed(AppRoutes.consumerNavigation);
+          break;
+        case UserRole.rider:
+          Get.offAllNamed(AppRoutes.riderNavigation);
+          break;
+        case UserRole.admin:
+          Get.offAllNamed(AppRoutes.adminDashboard);
+          break;
       }
     } finally {
       isVerifyingOtp.value = false;

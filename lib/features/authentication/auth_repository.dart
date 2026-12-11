@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
+
 import 'auth_models.dart';
 
-/// Contract for authentication operations so Supabase Auth can replace
-/// [MockAuthRepository] in the backend phase without changing UI screens.
+/// Contract for mobile authentication flows implemented by
+/// `SupabaseAuthRepository` in production.
 abstract class AuthRepository {
   Future<AuthResult> requestOtp({
     required UserRole role,
@@ -15,6 +17,20 @@ abstract class AuthRepository {
   });
 }
 
+/// Integration boundary contract for later modules connecting provisioned
+/// Rider and Admin accounts (e.g. password or trusted invite/OTP verification
+/// backed by `public.profiles` role & `is_active` checks).
+abstract class TrustedRoleAuthContract {
+  Future<AuthResult> signInProvisionedUser({
+    required String identifier,
+    required String secret,
+    required UserRole expectedRole,
+  });
+}
+
+/// Test-only repository retained strictly for legacy static-UI widget tests.
+/// Production startup and [AuthController] never use this as a fallback.
+@visibleForTesting
 class MockAuthRepository implements AuthRepository {
   static const String mockOtp = '123456';
 
@@ -36,9 +52,7 @@ class MockAuthRepository implements AuthRepository {
     await Future<void>.delayed(const Duration(milliseconds: 250));
 
     if (otp.trim() != mockOtp) {
-      return AuthResult.failure(
-        'Incorrect OTP. Please enter $mockOtp.',
-      );
+      return AuthResult.failure('Incorrect OTP. Please enter $mockOtp.');
     }
 
     final normalizedPhone = phoneNumber.trim();
@@ -49,8 +63,9 @@ class MockAuthRepository implements AuthRepository {
       role: role,
       isActive: true,
       hasAssignedRoute: role == UserRole.rider,
-      assignedRouteName:
-          role == UserRole.rider ? 'Worli Sea Face - Morning Route A' : null,
+      assignedRouteName: role == UserRole.rider
+          ? 'Worli Sea Face - Morning Route A'
+          : null,
     );
 
     return AuthResult.success(user: user);

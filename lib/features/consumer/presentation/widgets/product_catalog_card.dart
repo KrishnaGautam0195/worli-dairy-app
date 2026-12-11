@@ -5,10 +5,10 @@ import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/base_text.dart';
-import '../../models/product_sample_item.dart';
+import '../../models/consumer_models.dart';
 
 class ProductCatalogCard extends StatelessWidget {
-  final ProductSampleItem product;
+  final ConsumerProduct product;
   final VoidCallback onViewDetails;
 
   const ProductCatalogCard({
@@ -19,6 +19,10 @@ class ProductCatalogCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final descriptionText =
+        product.description ??
+        'Fresh ${product.category.toLowerCase()} (${product.unit}).';
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -46,7 +50,7 @@ class ProductCatalogCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildProductImagePlaceholder(),
+                    _buildProductThumbnail(),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -57,7 +61,7 @@ class ProductCatalogCard extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: BaseText(
-                                  value: product.name,
+                                  value: product.productName,
                                   showTranslation: false,
                                   style: boldTextStyle(
                                     fontSize: fontSize16,
@@ -72,11 +76,13 @@ class ProductCatalogCard extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.accent.withValues(alpha: 0.35),
+                                  color: AppColors.accent.withValues(
+                                    alpha: 0.35,
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: BaseText(
-                                  value: product.priceLabel,
+                                  value: product.formattedPrice,
                                   showTranslation: false,
                                   style: boldTextStyle(
                                     fontSize: fontSize14,
@@ -91,13 +97,14 @@ class ProductCatalogCard extends StatelessWidget {
                             spacing: 6,
                             runSpacing: 6,
                             children: [
-                              _buildMetaChip(product.unit),
+                              if (product.unit.isNotEmpty)
+                                _buildMetaChip(product.unit),
                               _buildMetaChip(product.category),
                             ],
                           ),
                           const SizedBox(height: 8),
                           BaseText(
-                            value: product.shortDescription,
+                            value: descriptionText,
                             showTranslation: false,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -135,41 +142,37 @@ class ProductCatalogCard extends StatelessWidget {
     );
   }
 
-  Widget _buildProductImagePlaceholder() {
+  Widget _buildProductThumbnail() {
+    final hasImage = product.imageUrl != null && product.imageUrl!.isNotEmpty;
     return Container(
       height: 88,
       width: 88,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.border),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            height: 44,
-            width: 44,
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              product.icon,
-              size: 24,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          BaseText(
-            value: product.isAssignmentSample ? 'Example' : 'Sample',
-            showTranslation: false,
-            style: mediumTextStyle(
-              fontSize: fontSize10,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
+      child: hasImage
+          ? Image.network(
+              product.imageUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _buildFallbackIcon(),
+            )
+          : _buildFallbackIcon(),
+    );
+  }
+
+  Widget _buildFallbackIcon() {
+    return Center(
+      child: Container(
+        height: 46,
+        width: 46,
+        decoration: BoxDecoration(
+          color: AppColors.accent.withValues(alpha: 0.3),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(product.categoryIcon, size: 24, color: AppColors.primary),
       ),
     );
   }

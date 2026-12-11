@@ -33,8 +33,8 @@ class RiderDashboardScreen extends BaseView<RiderDashboardController> {
         () => Column(
           children: [
             RiderDashboardSyncBar(
-              syncState: controller.syncState.value,
-              onSelectState: controller.setSyncState,
+              syncState: controller.syncState,
+              pendingCount: controller.pendingBadgeCount,
               onOpenPendingSync: controller.openPendingSync,
             ),
             Expanded(

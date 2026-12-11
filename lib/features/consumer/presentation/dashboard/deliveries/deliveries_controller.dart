@@ -1,90 +1,60 @@
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../../core/routes/app_routes.dart';
-import '../../../models/delivery_presentation_item.dart';
+import '../../../data/consumer_repository.dart';
+import '../../../models/consumer_models.dart';
 
 class ConsumerDeliveriesController extends GetxController {
-  static const List<String> sectionTabs = [
-    'Upcoming',
-    'History',
-    'Calendar',
-  ];
+  ConsumerDeliveriesController({ConsumerRepository? repository})
+    : _repositoryOverride = repository;
 
-  /// Neutral presentation-only legend preview markers for the monthly calendar.
-  static const Map<int, DeliveryStatus> legendPreviewMarkers = {
-    2: DeliveryStatus.delivered,
-    5: DeliveryStatus.skipped,
-    8: DeliveryStatus.notDelivered,
-    12: DeliveryStatus.delivered,
-    15: DeliveryStatus.upcoming,
-  };
+  final ConsumerRepository? _repositoryOverride;
+  ConsumerRepository get _repository =>
+      _repositoryOverride ?? ConsumerRepositoryResolver.resolve();
+
+  static const List<String> sectionTabs = ['Upcoming', 'All Orders'];
 
   final RxInt selectedTab = 0.obs;
-  final RxBool showEmptyHistoryPreview = false.obs;
+  final RxList<ConsumerOrder> orders = <ConsumerOrder>[].obs;
+  final RxBool isLoading = true.obs;
+  final RxnString errorMessage = RxnString();
 
-  final Rx<DateTime> visibleMonth = DateTime(
-    DateTime.now().year,
-    DateTime.now().month,
-    1,
-  ).obs;
-  final Rx<DateTime> selectedCalendarDate =
-      DateUtils.dateOnly(DateTime.now()).obs;
+  @override
+  void onInit() {
+    super.onInit();
+    loadOrders();
+  }
+
+  List<ConsumerOrder> get upcomingOrders =>
+      orders.where((o) => o.isUpcoming).toList();
+
+  List<ConsumerOrder> get pastOrAllOrders => orders.toList();
+
+  Future<void> loadOrders() async {
+    isLoading.value = true;
+    errorMessage.value = null;
+    try {
+      final list = await _repository.fetchOrders();
+      orders.assignAll(list);
+    } on ConsumerApiException catch (e) {
+      errorMessage.value = e.message;
+    } catch (_) {
+      errorMessage.value = 'Unable to load orders right now.';
+    } finally {
+      isLoading.value = false;
+    }
+  }
 
   void selectTab(int index) {
     selectedTab.value = index;
   }
 
-  void toggleEmptyHistoryPreview() {
-    showEmptyHistoryPreview.value = !showEmptyHistoryPreview.value;
+  void openOrderDetails(ConsumerOrder order) {
+    Get.toNamed(AppRoutes.consumerDeliveryDetails, arguments: order);
   }
 
-  void previousMonth() {
-    final current = visibleMonth.value;
-    visibleMonth.value = DateTime(current.year, current.month - 1, 1);
-  }
-
-  void nextMonth() {
-    final current = visibleMonth.value;
-    visibleMonth.value = DateTime(current.year, current.month + 1, 1);
-  }
-
-  void selectCalendarDate(DateTime date) {
-    selectedCalendarDate.value = DateUtils.dateOnly(date);
-  }
-
-  DeliveryStatus? get selectedDateSampleStatus {
-    return legendPreviewMarkers[selectedCalendarDate.value.day];
-  }
-
-  String get formattedSelectedDate {
-    return DateFormat('EEE, dd MMM yyyy').format(selectedCalendarDate.value);
-  }
-
-  void openDeliveryDetails(DeliveryPresentationItem item) {
-    Get.toNamed(AppRoutes.consumerDeliveryDetails, arguments: item);
-  }
-
-  void openSelectedDateDetails() {
-    final status = selectedDateSampleStatus ?? DeliveryStatus.upcoming;
-    openDeliveryDetails(
-      DeliveryPresentationItem(
-        id: 'cal_${selectedCalendarDate.value.day}',
-        dateLabel: formattedSelectedDate,
-        productName: 'Product name placeholder',
-        quantityLabel: 'Qty: —',
-        unit: 'Unit placeholder',
-        status: status,
-      ),
-    );
-  }
-
-  void openOneTimeAddon() {
-    Get.toNamed(AppRoutes.consumerOneTimeAddon);
-  }
-
-  void openDeliveryInstructions() {
-    Get.toNamed(AppRoutes.consumerDeliveryInstructions);
+  Future<void> openOneTimeAddon() async {
+    await Get.toNamed(AppRoutes.consumerOneTimeAddon);
+    await loadOrders();
   }
 }

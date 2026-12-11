@@ -141,7 +141,8 @@ class RiderStopDetailsPresentationData {
           scheduledDate: '08 Dec 2026',
           deliveryTimeWindow: '05:30 AM – 07:00 AM',
           totalProductQuantity: '2 units',
-          additionalNotes: 'Deliver at society security counter if gate closed.',
+          additionalNotes:
+              'Deliver at society security counter if gate closed.',
         );
       case 1:
       default:

@@ -90,7 +90,7 @@ import '../features/role_selection/role_selection_screen.dart';
 import '../features/splash/splash.dart';
 import '../features/splash/splash_binding.dart';
 
-/// Protects Consumer & Rider mobile routes using session role state.
+/// Protects Consumer & Rider mobile routes using verified session role & active status.
 class RoleGuardMiddleware extends GetMiddleware {
   RoleGuardMiddleware({required this.requiredRole});
 
@@ -103,29 +103,54 @@ class RoleGuardMiddleware extends GetMiddleware {
     }
 
     final session = Get.find<AuthSessionService>();
-    if (!session.isAuthenticated) {
+    final user = session.currentUser;
+    if (!session.isAuthenticated || user == null || !user.isActive) {
+      if (Get.isRegistered<AdminMockAuthService>() &&
+          Get.find<AdminMockAuthService>().isLoggedIn) {
+        return const RouteSettings(name: AppRoutes.adminDashboard);
+      }
       return const RouteSettings(name: AppRoutes.roleSelection);
     }
 
-    if (session.currentRole != requiredRole) {
-      return RouteSettings(
-        name: session.currentRole == UserRole.consumer
-            ? AppRoutes.consumerNavigation
-            : AppRoutes.riderNavigation,
-      );
+    if (user.role != requiredRole) {
+      switch (user.role) {
+        case UserRole.consumer:
+          return const RouteSettings(name: AppRoutes.consumerNavigation);
+        case UserRole.rider:
+          return const RouteSettings(name: AppRoutes.riderNavigation);
+        case UserRole.admin:
+          return const RouteSettings(name: AppRoutes.adminDashboard);
+      }
     }
 
     return null;
   }
 }
 
-/// Protects Admin Web routes using the mock authentication service.
+/// Protects Admin Web routes.
 ///
-/// NOTE: Client-side route guards are presentation-only for the static UI phase.
-/// Production deployments must authenticate and verify Admin roles on the server.
+/// Denies access if a non-admin mobile user (`consumer` / `rider`) is signed in
+/// and requires authenticated Admin access via [AdminMockAuthService] until
+/// trusted Supabase Admin authentication is implemented.
 class AdminAuthMiddleware extends GetMiddleware {
   @override
   RouteSettings? redirect(String? route) {
+    if (Get.isRegistered<AuthSessionService>()) {
+      final session = Get.find<AuthSessionService>();
+      final user = session.currentUser;
+      if (session.isAuthenticated && user != null) {
+        if (!user.isActive) {
+          return const RouteSettings(name: AppRoutes.adminLogin);
+        }
+        if (user.role == UserRole.consumer) {
+          return const RouteSettings(name: AppRoutes.consumerNavigation);
+        }
+        if (user.role == UserRole.rider) {
+          return const RouteSettings(name: AppRoutes.riderNavigation);
+        }
+      }
+    }
+
     if (!Get.isRegistered<AdminMockAuthService>() ||
         !Get.find<AdminMockAuthService>().isLoggedIn) {
       return const RouteSettings(name: AppRoutes.adminLogin);

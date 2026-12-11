@@ -7,6 +7,7 @@ import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/base_text.dart';
+import '../../models/consumer_models.dart';
 import '../widgets/consumer_dashboard_widgets.dart';
 import '../widgets/subscription_ui_widgets.dart';
 import 'change_quantity_controller.dart';
@@ -42,20 +43,37 @@ class ConsumerChangeQuantityScreen
 
   @override
   Widget body(BuildContext context) {
-    final sub = controller.subscription;
-
     return SafeArea(
       child: Obx(() {
-        if (controller.isConfirmed.value) {
+        final sub = controller.subscription.value;
+        if (sub == null) {
+          return Center(
+            child: BaseText(
+              value: 'Subscription details unavailable.',
+              showTranslation: false,
+              style: regularTextStyle(
+                fontSize: fontSize14,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          );
+        }
+
+        final confirmation = controller.confirmationResult.value;
+        if (confirmation != null) {
+          final backendEffective =
+              confirmation.effectiveDate ??
+              controller.effectiveDate.value ??
+              controller.earliestEligibleDate;
           return Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: SubscriptionConfirmationCard(
-                  title: 'Quantity Change Preview Confirmed',
+                  title: 'Quantity Updated',
                   message:
-                      'Updated quantity preview set to ${controller.updatedQuantity.value} (${sub.unit}). Subscription records will be updated once connected to the backend.',
+                      '${sub.productName} quantity updated to ${controller.updatedQuantity.value} ${sub.productUnit}. Effective date returned by server: ${IstTimeUtils.formatDisplayDate(backendEffective)}.',
                   onDone: controller.done,
                 ),
               ),
@@ -73,7 +91,7 @@ class ConsumerChangeQuantityScreen
                 children: [
                   ConsumerDashboardCard(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         BaseText(
                           value: sub.productName,
@@ -83,60 +101,101 @@ class ConsumerChangeQuantityScreen
                             color: AppColors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         BaseText(
                           value:
-                              'Current Quantity: ${sub.quantityDisplay} • ${sub.unit}',
+                              'Current Quantity: ${sub.quantity} ${sub.productUnit}',
                           showTranslation: false,
                           style: regularTextStyle(
                             fontSize: fontSize13,
                             color: AppColors.textSecondary,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ConsumerDashboardCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        BaseText(
-                          value: 'Select New Quantity',
-                          showTranslation: false,
-                          style: boldTextStyle(
-                            fontSize: fontSize16,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Expanded(
-                              child: BaseText(
-                                value:
-                                    'Updated: ${controller.updatedQuantity.value} unit(s)',
-                                showTranslation: false,
-                                style: semiBoldTextStyle(
-                                  fontSize: fontSize14,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
                             SubscriptionQuantityStepper(
                               quantity: controller.updatedQuantity.value,
-                              decrementKey: const Key('change_qty_minus'),
-                              incrementKey: const Key('change_qty_plus'),
+                              decrementKey: const Key('qty_decrement_button'),
+                              incrementKey: const Key('qty_increment_button'),
                               onDecrement: controller.decrement,
                               onIncrement: controller.increment,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: BaseText(
+                                value: sub.productUnit,
+                                showTranslation: false,
+                                style: mediumTextStyle(
+                                  fontSize: fontSize13,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                             ),
                           ],
                         ),
                         if (controller.quantityError.value.isNotEmpty) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           BaseText(
                             value: controller.quantityError.value,
+                            showTranslation: false,
+                            style: regularTextStyle(
+                              fontSize: fontSize12,
+                              color: AppColors.error,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        BaseText(
+                          value: 'Effective Date',
+                          showTranslation: false,
+                          style: semiBoldTextStyle(
+                            fontSize: fontSize14,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        InkWell(
+                          key: const Key('qty_effective_date_button'),
+                          onTap: () => controller.pickEffectiveDate(context),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.inputBackground,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.inputBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 18,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 10),
+                                BaseText(
+                                  value: IstTimeUtils.formatDisplayDate(
+                                    controller.effectiveDate.value ??
+                                        controller.earliestEligibleDate,
+                                  ),
+                                  showTranslation: false,
+                                  style: semiBoldTextStyle(
+                                    fontSize: fontSize14,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (controller.dateError.value.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          BaseText(
+                            value: controller.dateError.value,
                             showTranslation: false,
                             style: regularTextStyle(
                               fontSize: fontSize12,
@@ -148,43 +207,24 @@ class ConsumerChangeQuantityScreen
                     ),
                   ),
                   const SizedBox(height: 16),
-                  ConsumerDashboardCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        BaseText(
-                          value: 'Confirmation Summary',
-                          showTranslation: false,
-                          style: boldTextStyle(
-                            fontSize: fontSize15,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        BaseText(
-                          value:
-                              '${sub.productName} will use quantity ${controller.updatedQuantity.value} (${sub.unit}) per scheduled delivery.',
-                          showTranslation: false,
-                          style: regularTextStyle(
-                            fontSize: fontSize13,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const SubscriptionCutoffInfoBanner(),
-                  const SizedBox(height: 18),
+                  _buildCutoffNote(controller.cutoffExplanation),
+                  if (controller.submitError.value != null) ...[
+                    const SizedBox(height: 14),
+                    _buildErrorBanner(controller.submitError.value!),
+                  ],
+                  const SizedBox(height: 20),
                   AppButton(
-                    key: const Key('confirm_quantity_button'),
-                    text: 'Confirm Quantity',
+                    key: const Key('change_quantity_confirm_button'),
+                    text: 'Confirm Quantity Change',
                     width: double.infinity,
                     height: 48,
                     borderRadius: 12,
                     backgroundColor: AppColors.primary,
                     textColor: AppColors.surface,
-                    onPressed: controller.confirmChange,
+                    isLoading: controller.isSubmitting.value,
+                    onPressed: controller.isSubmitting.value
+                        ? () {}
+                        : controller.confirmChange,
                   ),
                 ],
               ),
@@ -192,6 +232,55 @@ class ConsumerChangeQuantityScreen
           ),
         );
       }),
+    );
+  }
+
+  Widget _buildCutoffNote(String text) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.info.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.info.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 18,
+            color: AppColors.info,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: BaseText(
+              value: text,
+              showTranslation: false,
+              style: regularTextStyle(
+                fontSize: fontSize12,
+                color: AppColors.textPrimary,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorBanner(String text) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+      ),
+      child: BaseText(
+        value: text,
+        showTranslation: false,
+        style: mediumTextStyle(fontSize: fontSize13, color: AppColors.error),
+      ),
     );
   }
 }

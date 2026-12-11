@@ -12,10 +12,7 @@ import 'widgets/product_form.dart';
 
 /// Admin screen for editing an existing dairy product prefilled with current values.
 class AdminEditProductScreen extends StatelessWidget {
-  const AdminEditProductScreen({
-    super.key,
-    required this.product,
-  });
+  const AdminEditProductScreen({super.key, required this.product});
 
   final AdminProductModel product;
 

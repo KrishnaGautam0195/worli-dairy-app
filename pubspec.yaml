@@ -37,6 +37,7 @@ dependencies:
   permission_handler: ^13.0.2
   flutter_widget_from_html: ^0.17.4
   url_launcher: ^6.3.3
+  supabase_flutter: ^2.18.4
 
 dev_dependencies:
   flutter_test:

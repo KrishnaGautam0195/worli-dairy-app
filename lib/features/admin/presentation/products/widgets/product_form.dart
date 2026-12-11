@@ -148,8 +148,7 @@ class _ProductFormState extends State<ProductForm> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: BaseText(
-                            value:
-                                'Please complete all required fields with a valid positive price before saving.',
+                            value: 'Please complete all required fields with a valid positive price before saving.',
                             showTranslation: false,
                             style: mediumTextStyle(
                               fontSize: fontSize12,

@@ -52,12 +52,12 @@ class RiderProfilePresentationData {
   /// Realistic dummy profile data (static UI only, no real personal details).
   static const RiderProfilePresentationData sampleProfile =
       RiderProfilePresentationData(
-    fullName: 'Arjun Mahajan',
-    phoneNumber: '+91 98204 51730',
-    email: 'arjun.mahajan@worlidairy.example',
-    riderId: 'WRD-RDR-014',
-    assignedArea: 'Worli Sea Face & Worli Naka',
-    joiningDate: '15 Aug 2024',
-    accountStatus: 'Active',
-  );
+        fullName: 'Arjun Mahajan',
+        phoneNumber: '+91 98204 51730',
+        email: 'arjun.mahajan@worlidairy.example',
+        riderId: 'WRD-RDR-014',
+        assignedArea: 'Worli Sea Face & Worli Naka',
+        joiningDate: '15 Aug 2024',
+        accountStatus: 'Active',
+      );
 }

@@ -5,19 +5,20 @@ import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/base_text.dart';
+import '../../models/rider_models.dart';
 import '../../models/rider_sync_status_models.dart';
 
-/// Compact network & sync status strip placed at the top of Rider Dashboard.
+/// Compact live network & offline-sync bar at the top of Rider Dashboard.
 class RiderDashboardSyncBar extends StatelessWidget {
   const RiderDashboardSyncBar({
     super.key,
     required this.syncState,
-    required this.onSelectState,
+    required this.pendingCount,
     required this.onOpenPendingSync,
   });
 
   final RiderNetworkSyncState syncState;
-  final ValueChanged<RiderNetworkSyncState> onSelectState;
+  final int pendingCount;
   final VoidCallback onOpenPendingSync;
 
   @override
@@ -98,7 +99,9 @@ class RiderDashboardSyncBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       BaseText(
-                        value: 'Pending Sync',
+                        value: pendingCount > 0
+                            ? 'Sync ($pendingCount)'
+                            : 'Pending Sync',
                         showTranslation: false,
                         style: boldTextStyle(
                           fontSize: fontSize11,
@@ -108,41 +111,6 @@ class RiderDashboardSyncBar extends StatelessWidget {
                     ],
                   ),
                 ),
-              ),
-              PopupMenuButton<RiderNetworkSyncState>(
-                key: const Key('dashboard_sync_state_menu'),
-                tooltip: 'Preview Sync State',
-                onSelected: onSelectState,
-                color: AppColors.surface,
-                icon: const Icon(
-                  Icons.tune_rounded,
-                  size: 19,
-                  color: AppColors.primary,
-                ),
-                itemBuilder: (context) => RiderNetworkSyncState.values
-                    .map(
-                      (state) => PopupMenuItem<RiderNetworkSyncState>(
-                        key: Key('sync_menu_option_${state.name}'),
-                        value: state,
-                        child: Row(
-                          children: [
-                            Icon(state.icon, size: 17, color: state.color),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: BaseText(
-                                value: state.label,
-                                showTranslation: false,
-                                style: mediumTextStyle(
-                                  fontSize: fontSize12,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
               ),
             ],
           ),
@@ -170,8 +138,7 @@ class RiderDashboardSyncBar extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: BaseText(
-                      value:
-                          "You're offline. Your delivery updates will sync automatically when you're connected again.",
+                      value: "You're offline. Your delivery updates will sync automatically when you're connected again.",
                       showTranslation: false,
                       style: semiBoldTextStyle(
                         fontSize: fontSize12,
@@ -195,15 +162,17 @@ class RiderPendingSyncSummaryCard extends StatelessWidget {
   const RiderPendingSyncSummaryCard({
     super.key,
     required this.pendingCount,
+    required this.awaitingReconciliationCount,
     required this.syncedCount,
-    required this.failedCount,
+    required this.failedOrConflictCount,
     required this.lastSyncTime,
     required this.connectionStatus,
   });
 
   final int pendingCount;
+  final int awaitingReconciliationCount;
   final int syncedCount;
-  final int failedCount;
+  final int failedOrConflictCount;
   final String lastSyncTime;
   final RiderNetworkSyncState connectionStatus;
 
@@ -234,11 +203,7 @@ class RiderPendingSyncSummaryCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(
-                  connectionStatus.icon,
-                  size: 16,
-                  color: AppColors.accent,
-                ),
+                Icon(connectionStatus.icon, size: 16, color: AppColors.accent),
                 const SizedBox(width: 7),
                 Expanded(
                   child: BaseText(
@@ -258,7 +223,7 @@ class RiderPendingSyncSummaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _SyncCountBox(
-                  label: 'Total pending',
+                  label: 'Queued',
                   value: '$pendingCount',
                   valueColor: AppColors.accent,
                 ),
@@ -266,15 +231,19 @@ class RiderPendingSyncSummaryCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _SyncCountBox(
-                  label: 'Synced',
-                  value: '$syncedCount',
+                  label: 'Reconciling',
+                  value: '$awaitingReconciliationCount',
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
+                child: _SyncCountBox(label: 'Confirmed', value: '$syncedCount'),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
                 child: _SyncCountBox(
-                  label: 'Failed',
-                  value: '$failedCount',
+                  label: 'Errors / Lockout',
+                  value: '$failedOrConflictCount',
                 ),
               ),
             ],
@@ -290,7 +259,7 @@ class RiderPendingSyncSummaryCard extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: BaseText(
-                  value: 'Last successful sync: $lastSyncTime',
+                  value: 'Last sync attempt: $lastSyncTime',
                   showTranslation: false,
                   style: regularTextStyle(
                     fontSize: fontSize12,
@@ -320,13 +289,11 @@ class _SyncCountBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppColors.surface.withValues(alpha: 0.18),
-        ),
+        border: Border.all(color: AppColors.surface.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -335,7 +302,7 @@ class _SyncCountBox extends StatelessWidget {
             value: value,
             showTranslation: false,
             style: boldTextStyle(
-              fontSize: fontSize20,
+              fontSize: fontSize18,
               color: valueColor ?? AppColors.surface,
             ),
           ),
@@ -346,7 +313,7 @@ class _SyncCountBox extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: regularTextStyle(
-              fontSize: fontSize11,
+              fontSize: fontSize10,
               color: AppColors.surface.withValues(alpha: 0.88),
             ),
           ),
@@ -356,7 +323,7 @@ class _SyncCountBox extends StatelessWidget {
   }
 }
 
-/// Explanation card communicating duplicate prevention awareness.
+/// Explanation card communicating idempotency and server reconciliation policy.
 class RiderDuplicatePreventionNoticeCard extends StatelessWidget {
   const RiderDuplicatePreventionNoticeCard({super.key});
 
@@ -384,7 +351,7 @@ class RiderDuplicatePreventionNoticeCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 BaseText(
-                  value: 'Single-Sync & Duplicate Prevention',
+                  value: 'Idempotent Sync & Lockout Rules',
                   showTranslation: false,
                   style: boldTextStyle(
                     fontSize: fontSize13,
@@ -393,10 +360,7 @@ class RiderDuplicatePreventionNoticeCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 BaseText(
-                  value:
-                      'Each offline delivery action carries a unique local '
-                      'reference and is synchronized once without creating '
-                      'duplicate updates.',
+                  value: 'Each offline action keeps one stable client_event_id across retries so duplicates are never created. Server timestamps and the 07:00 IST lockout always take precedence during reconciliation.',
                   showTranslation: false,
                   style: regularTextStyle(
                     fontSize: fontSize12,
@@ -413,11 +377,11 @@ class RiderDuplicatePreventionNoticeCard extends StatelessWidget {
   }
 }
 
-/// Distinct status pill for queued offline actions.
-class RiderQueueStatusBadge extends StatelessWidget {
-  const RiderQueueStatusBadge({super.key, required this.status});
+/// Status badge for a locally persisted offline event.
+class RiderLocalSyncStatusBadge extends StatelessWidget {
+  const RiderLocalSyncStatusBadge({super.key, required this.status});
 
-  final RiderQueueItemSyncStatus status;
+  final RiderLocalSyncStatus status;
 
   @override
   Widget build(BuildContext context) {
@@ -436,10 +400,7 @@ class RiderQueueStatusBadge extends StatelessWidget {
           BaseText(
             value: status.label,
             showTranslation: false,
-            style: boldTextStyle(
-              fontSize: fontSize11,
-              color: status.color,
-            ),
+            style: boldTextStyle(fontSize: fontSize11, color: status.color),
           ),
         ],
       ),
@@ -447,9 +408,9 @@ class RiderQueueStatusBadge extends StatelessWidget {
   }
 }
 
-/// Queue item card with unique reference, stop link, expandable details, and View Action Details.
-class RiderQueuedActionCard extends StatelessWidget {
-  const RiderQueuedActionCard({
+/// Queue item card backed by real `RiderLocalQueuedEvent` state.
+class RiderQueuedEventCard extends StatelessWidget {
+  const RiderQueuedEventCard({
     super.key,
     required this.item,
     required this.isExpanded,
@@ -457,22 +418,27 @@ class RiderQueuedActionCard extends StatelessWidget {
     required this.onViewDetails,
   });
 
-  final RiderQueuedActionItem item;
+  final RiderLocalQueuedEvent item;
   final bool isExpanded;
   final VoidCallback onToggleExpand;
   final VoidCallback onViewDetails;
 
   @override
   Widget build(BuildContext context) {
+    final isErrorOrConflict =
+        item.syncStatus == RiderLocalSyncStatus.failed ||
+        item.syncStatus == RiderLocalSyncStatus.conflict;
+
     return Container(
+      key: Key('queued_event_card_${item.clientEventId}'),
       width: double.infinity,
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: item.syncStatus == RiderQueueItemSyncStatus.failed
-              ? AppColors.notDelivered.withValues(alpha: 0.45)
+          color: isErrorOrConflict
+              ? AppColors.notDelivered.withValues(alpha: 0.5)
               : AppColors.border,
           width: 1.2,
         ),
@@ -483,16 +449,14 @@ class RiderQueuedActionCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: AppColors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: BaseText(
-                  value: 'Stop #${item.stopNumber} • ${item.localReference}',
+                  value:
+                      'Stop #${item.stopNumber} • ${item.clientEventId.substring(0, 8)}',
                   showTranslation: false,
                   style: boldTextStyle(
                     fontSize: fontSize11,
@@ -504,7 +468,7 @@ class RiderQueuedActionCard extends StatelessWidget {
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: RiderQueueStatusBadge(status: item.syncStatus),
+                  child: RiderLocalSyncStatusBadge(status: item.syncStatus),
                 ),
               ),
             ],
@@ -520,7 +484,7 @@ class RiderQueuedActionCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           BaseText(
-            value: item.deliveryAddress,
+            value: item.addressSummary,
             showTranslation: false,
             style: regularTextStyle(
               fontSize: fontSize13,
@@ -534,23 +498,67 @@ class RiderQueuedActionCard extends StatelessWidget {
             runSpacing: 6,
             children: [
               _ActionMetaChip(
-                label: 'Action: ${item.actionType}',
-                color: item.actionType == 'Delivered'
+                label: 'Action: ${item.outcome.label}',
+                color: item.outcome == RiderDeliveryOutcome.delivered
                     ? AppColors.delivered
                     : AppColors.notDelivered,
               ),
               _ActionMetaChip(
-                label: item.actionDateTime,
+                label: RiderIstTimeUtils.formatIstDateTime(
+                  item.deviceRecordedAtUtc,
+                ),
                 color: AppColors.textSecondary,
               ),
+              if (item.failureReason != null &&
+                  item.failureReason!.trim().isNotEmpty)
+                _ActionMetaChip(
+                  label: RiderFailureReason.formatForDisplay(
+                    item.failureReason,
+                  ),
+                  color: AppColors.notDelivered,
+                ),
             ],
           ),
-          const SizedBox(height: 10),
+          if (item.serverDecisionReason != null &&
+              item.serverDecisionReason!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.notDelivered.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: AppColors.notDelivered.withValues(alpha: 0.35),
+                ),
+              ),
+              child: BaseText(
+                value: 'Server Decision: ${item.serverDecisionReason}',
+                showTranslation: false,
+                style: semiBoldTextStyle(
+                  fontSize: fontSize12,
+                  color: AppColors.notDelivered,
+                ),
+              ),
+            ),
+          ] else if (item.lastErrorMessage != null &&
+              item.lastErrorMessage!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            BaseText(
+              value: item.lastErrorMessage!,
+              showTranslation: false,
+              style: semiBoldTextStyle(
+                fontSize: fontSize12,
+                color: AppColors.notDelivered,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
                 child: InkWell(
-                  key: Key('sync_item_expand_${item.localReference}'),
+                  key: Key('sync_item_expand_${item.clientEventId}'),
                   onTap: onToggleExpand,
                   borderRadius: BorderRadius.circular(8),
                   child: Padding(
@@ -579,7 +587,7 @@ class RiderQueuedActionCard extends StatelessWidget {
                 ),
               ),
               TextButton(
-                key: Key('sync_item_view_details_${item.localReference}'),
+                key: Key('sync_item_view_details_${item.clientEventId}'),
                 onPressed: onViewDetails,
                 style: TextButton.styleFrom(
                   foregroundColor: AppColors.primary,
@@ -612,7 +620,7 @@ class RiderQueuedActionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   BaseText(
-                    value: 'Linked Delivery Stop: Stop #${item.stopNumber}',
+                    value: 'Product: ${item.productSummary}',
                     showTranslation: false,
                     style: boldTextStyle(
                       fontSize: fontSize12,
@@ -621,32 +629,32 @@ class RiderQueuedActionCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   BaseText(
-                    value: item.detailNote,
-                    showTranslation: false,
-                    style: regularTextStyle(
-                      fontSize: fontSize12,
-                      color: AppColors.textSecondary,
-                      height: 1.35,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  BaseText(
-                    value:
-                        'Unique Ref: ${item.localReference} (Syncs once without duplication)',
+                    value: 'Client Event ID: ${item.clientEventId}',
                     showTranslation: false,
                     style: semiBoldTextStyle(
                       fontSize: fontSize11,
                       color: AppColors.primary,
                     ),
                   ),
-                  if (item.failureMessage != null) ...[
-                    const SizedBox(height: 6),
+                  const SizedBox(height: 3),
+                  BaseText(
+                    value:
+                        'Stop ID: ${item.stopId} • Retries: ${item.retryCount}',
+                    showTranslation: false,
+                    style: regularTextStyle(
+                      fontSize: fontSize11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  if (item.serverReconciliationStatus != null) ...[
+                    const SizedBox(height: 3),
                     BaseText(
-                      value: item.failureMessage!,
+                      value:
+                          'Server Reconciliation Status: ${item.serverReconciliationStatus}',
                       showTranslation: false,
                       style: semiBoldTextStyle(
-                        fontSize: fontSize12,
-                        color: AppColors.notDelivered,
+                        fontSize: fontSize11,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                   ],
@@ -660,11 +668,84 @@ class RiderQueuedActionCard extends StatelessWidget {
   }
 }
 
+/// Server-recorded `offline_delivery_events` card for historical/reconciled visibility.
+class RiderServerOfflineEventCard extends StatelessWidget {
+  const RiderServerOfflineEventCard({super.key, required this.event});
+
+  final RiderOfflineServerEvent event;
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeColor = event.isRejectedOrConflict || event.isLockoutConflict
+        ? AppColors.notDelivered
+        : (event.isAccepted ? AppColors.delivered : AppColors.info);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: BaseText(
+                  value:
+                      'Event ${event.clientEventId.isNotEmpty ? event.clientEventId.substring(0, 8) : event.id.substring(0, 8)}',
+                  showTranslation: false,
+                  style: boldTextStyle(
+                    fontSize: fontSize12,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
+                ),
+                child: BaseText(
+                  value: event.reconciliationStatus.toUpperCase(),
+                  showTranslation: false,
+                  style: boldTextStyle(fontSize: fontSize10, color: badgeColor),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          BaseText(
+            value:
+                'Outcome: ${event.outcome?.label ?? 'Recorded'} • Received: ${RiderIstTimeUtils.formatIstDateTime(event.receivedAt)}',
+            showTranslation: false,
+            style: mediumTextStyle(
+              fontSize: fontSize12,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          if (event.decisionReason != null &&
+              event.decisionReason!.trim().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            BaseText(
+              value: 'Decision Reason: ${event.decisionReason}',
+              showTranslation: false,
+              style: semiBoldTextStyle(fontSize: fontSize12, color: badgeColor),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _ActionMetaChip extends StatelessWidget {
-  const _ActionMetaChip({
-    required this.label,
-    required this.color,
-  });
+  const _ActionMetaChip({required this.label, required this.color});
 
   final String label;
   final Color color;
@@ -681,24 +762,21 @@ class _ActionMetaChip extends StatelessWidget {
       child: BaseText(
         value: label,
         showTranslation: false,
-        style: semiBoldTextStyle(
-          fontSize: fontSize11,
-          color: color,
-        ),
+        style: semiBoldTextStyle(fontSize: fontSize11, color: color),
       ),
     );
   }
 }
 
-/// Bottom sheet showing full presentation-only queued action details.
-class RiderSyncActionDetailsSheet extends StatelessWidget {
-  const RiderSyncActionDetailsSheet({
+/// Bottom sheet showing full queued event details & reconciliation trace.
+class RiderSyncEventDetailsSheet extends StatelessWidget {
+  const RiderSyncEventDetailsSheet({
     super.key,
     required this.item,
     required this.onClose,
   });
 
-  final RiderQueuedActionItem item;
+  final RiderLocalQueuedEvent item;
   final VoidCallback onClose;
 
   @override
@@ -721,7 +799,7 @@ class RiderSyncActionDetailsSheet extends StatelessWidget {
                 children: [
                   Expanded(
                     child: BaseText(
-                      value: 'Queued Action Details',
+                      value: 'Queued Event Details',
                       showTranslation: false,
                       style: boldTextStyle(
                         fontSize: fontSize18,
@@ -729,7 +807,7 @@ class RiderSyncActionDetailsSheet extends StatelessWidget {
                       ),
                     ),
                   ),
-                  RiderQueueStatusBadge(status: item.syncStatus),
+                  RiderLocalSyncStatusBadge(status: item.syncStatus),
                 ],
               ),
               const SizedBox(height: 12),
@@ -739,34 +817,71 @@ class RiderSyncActionDetailsSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _DetailBox(
-                        label: 'Unique Local Action Reference',
-                        value: item.localReference,
+                        label: 'Idempotency Key (client_event_id)',
+                        value: item.clientEventId,
                       ),
                       const SizedBox(height: 8),
                       _DetailBox(
-                        label: 'Associated Stop & Customer',
-                        value: 'Stop #${item.stopNumber} — ${item.customerName}',
+                        label: 'Stop & Customer',
+                        value:
+                            'Stop #${item.stopNumber} — ${item.customerName}',
                       ),
                       const SizedBox(height: 8),
                       _DetailBox(
                         label: 'Delivery Address',
-                        value: item.deliveryAddress,
+                        value: item.addressSummary,
                       ),
                       const SizedBox(height: 8),
                       _DetailBox(
-                        label: 'Action Type & Time',
-                        value: '${item.actionType} • ${item.actionDateTime}',
+                        label: 'Action & Device Time (Claimed)',
+                        value:
+                            '${item.outcome.label} • ${RiderIstTimeUtils.formatIstDateTime(item.deviceRecordedAtUtc)}',
                       ),
-                      const SizedBox(height: 8),
-                      _DetailBox(
-                        label: 'Action Payload Summary',
-                        value: item.detailNote,
-                      ),
-                      if (item.failureMessage != null) ...[
+                      if (item.failureReason != null &&
+                          item.failureReason!.trim().isNotEmpty) ...[
                         const SizedBox(height: 8),
                         _DetailBox(
-                          label: 'Last Sync Error (Preview)',
-                          value: item.failureMessage!,
+                          label: 'Failure Reason',
+                          value: RiderFailureReason.formatForDisplay(
+                            item.failureReason,
+                          ),
+                        ),
+                      ],
+                      if (item.uploadedProofPhotoPath != null ||
+                          item.localPhotoPath != null ||
+                          (item.latitude != null &&
+                              item.longitude != null)) ...[
+                        const SizedBox(height: 8),
+                        _DetailBox(
+                          label: 'Attached Evidence',
+                          value: [
+                            if (item.uploadedProofPhotoPath != null)
+                              'Uploaded photo: ${item.uploadedProofPhotoPath}'
+                            else if (item.localPhotoPath != null)
+                              'Local photo pending upload',
+                            if (item.latitude != null && item.longitude != null)
+                              'GPS: ${item.latitude!.toStringAsFixed(5)}, ${item.longitude!.toStringAsFixed(5)}',
+                          ].join('\n'),
+                        ),
+                      ],
+                      if (item.serverReconciliationStatus != null) ...[
+                        const SizedBox(height: 8),
+                        _DetailBox(
+                          label: 'Server Reconciliation',
+                          value:
+                              '${item.serverReconciliationStatus}'
+                              '${item.serverDecisionReason != null ? '\n${item.serverDecisionReason}' : ''}',
+                          valueColor:
+                              item.syncStatus == RiderLocalSyncStatus.conflict
+                              ? AppColors.notDelivered
+                              : AppColors.primary,
+                        ),
+                      ],
+                      if (item.lastErrorMessage != null) ...[
+                        const SizedBox(height: 8),
+                        _DetailBox(
+                          label: 'Last Error',
+                          value: item.lastErrorMessage!,
                           valueColor: AppColors.notDelivered,
                         ),
                       ],
@@ -790,11 +905,7 @@ class RiderSyncActionDetailsSheet extends StatelessWidget {
 }
 
 class _DetailBox extends StatelessWidget {
-  const _DetailBox({
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
+  const _DetailBox({required this.label, required this.value, this.valueColor});
 
   final String label;
   final String value;

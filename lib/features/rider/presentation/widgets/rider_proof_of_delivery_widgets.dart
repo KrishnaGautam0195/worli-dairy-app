@@ -4,32 +4,34 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
 import '../../../../core/widgets/base_text.dart';
-import '../../models/rider_proof_of_delivery_state.dart';
+import '../../models/rider_models.dart';
 
-/// Photo proof card with Take Photo, Choose from Gallery, preview, and remove/replace actions.
+/// Photo proof card with real Camera/Gallery capture, memory preview, and error/retry support.
 class RiderPhotoProofCard extends StatelessWidget {
   const RiderPhotoProofCard({
     super.key,
     required this.isSelected,
-    required this.photoSource,
+    required this.photoProof,
+    required this.uploadedPath,
+    required this.isBusy,
     required this.onSelectMethod,
     required this.onTakePhoto,
     required this.onChooseGallery,
     required this.onRemovePhoto,
-    required this.onReplacePhoto,
   });
 
   final bool isSelected;
-  final RiderPhotoPlaceholderSource? photoSource;
+  final RiderPickedPhotoProof? photoProof;
+  final String? uploadedPath;
+  final bool isBusy;
   final VoidCallback onSelectMethod;
   final VoidCallback onTakePhoto;
   final VoidCallback onChooseGallery;
   final VoidCallback onRemovePhoto;
-  final VoidCallback onReplacePhoto;
 
   @override
   Widget build(BuildContext context) {
-    final hasPhoto = photoSource != null;
+    final hasPhoto = photoProof != null;
 
     return Container(
       key: const Key('proof_method_photo_card'),
@@ -82,7 +84,6 @@ class RiderPhotoProofCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Image preview area (empty state vs local attached preview)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
@@ -100,41 +101,41 @@ class RiderPhotoProofCard extends StatelessWidget {
                   child: hasPhoto
                       ? Column(
                           children: [
-                            Container(
-                              width: double.infinity,
-                              height: 112,
-                              decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(alpha: 0.25),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: AppColors.accent),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: SizedBox(
+                                width: double.infinity,
+                                height: 160,
+                                child: Image.memory(
+                                  photoProof!.bytes,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => Container(
+                                    color: AppColors.accent.withValues(
+                                      alpha: 0.25,
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: BaseText(
+                                      value:
+                                          '${photoProof!.sourceLabel} (${photoProof!.fileName})',
+                                      showTranslation: false,
+                                      style: boldTextStyle(
+                                        fontSize: fontSize13,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.verified_rounded,
-                                    color: AppColors.delivered,
-                                    size: 32,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  BaseText(
-                                    value: photoSource!.label,
-                                    showTranslation: false,
-                                    style: boldTextStyle(
-                                      fontSize: fontSize14,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  BaseText(
-                                    value: 'Local UI Photo Preview Attached',
-                                    showTranslation: false,
-                                    style: regularTextStyle(
-                                      fontSize: fontSize12,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
+                            ),
+                            const SizedBox(height: 8),
+                            BaseText(
+                              value: uploadedPath != null
+                                  ? 'Uploaded to Storage: $uploadedPath'
+                                  : '${photoProof!.sourceLabel} • Ready to upload to bucket delivery-proof',
+                              showTranslation: false,
+                              style: semiBoldTextStyle(
+                                fontSize: fontSize12,
+                                color: AppColors.delivered,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -142,8 +143,10 @@ class RiderPhotoProofCard extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: OutlinedButton.icon(
-                                    key: const Key('proof_replace_photo_button'),
-                                    onPressed: onReplacePhoto,
+                                    key: const Key(
+                                      'proof_replace_photo_button',
+                                    ),
+                                    onPressed: isBusy ? null : onTakePhoto,
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: AppColors.primary,
                                       side: const BorderSide(
@@ -158,7 +161,7 @@ class RiderPhotoProofCard extends StatelessWidget {
                                       size: 16,
                                     ),
                                     label: Text(
-                                      'Replace',
+                                      'Retake',
                                       style: semiBoldTextStyle(
                                         fontSize: fontSize12,
                                         color: AppColors.primary,
@@ -170,7 +173,7 @@ class RiderPhotoProofCard extends StatelessWidget {
                                 Expanded(
                                   child: OutlinedButton.icon(
                                     key: const Key('proof_remove_photo_button'),
-                                    onPressed: onRemovePhoto,
+                                    onPressed: isBusy ? null : onRemovePhoto,
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: AppColors.error,
                                       side: const BorderSide(
@@ -221,7 +224,7 @@ class RiderPhotoProofCard extends StatelessWidget {
                   height: 44,
                   child: ElevatedButton.icon(
                     key: const Key('proof_take_photo_button'),
-                    onPressed: onTakePhoto,
+                    onPressed: isBusy ? null : onTakePhoto,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: AppColors.surface,
@@ -245,7 +248,7 @@ class RiderPhotoProofCard extends StatelessWidget {
                   height: 44,
                   child: OutlinedButton.icon(
                     key: const Key('proof_gallery_button'),
-                    onPressed: onChooseGallery,
+                    onPressed: isBusy ? null : onChooseGallery,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primary,
                       side: const BorderSide(color: AppColors.primary),
@@ -272,23 +275,27 @@ class RiderPhotoProofCard extends StatelessWidget {
   }
 }
 
-/// Timestamp & GPS proof card using dummy placeholders and visual capture state.
+/// Real device Timestamp & GPS proof card (accepted by backend as alternative to photo).
 class RiderTimestampGpsProofCard extends StatelessWidget {
   const RiderTimestampGpsProofCard({
     super.key,
     required this.isSelected,
-    required this.isCaptured,
+    required this.gpsProof,
+    required this.isBusy,
     required this.onSelectMethod,
     required this.onCaptureLocation,
   });
 
   final bool isSelected;
-  final bool isCaptured;
+  final RiderCapturedGpsProof? gpsProof;
+  final bool isBusy;
   final VoidCallback onSelectMethod;
   final VoidCallback onCaptureLocation;
 
   @override
   Widget build(BuildContext context) {
+    final isCaptured = gpsProof != null;
+
     return Container(
       key: const Key('proof_method_gps_card'),
       width: double.infinity,
@@ -359,7 +366,7 @@ class RiderTimestampGpsProofCard extends StatelessWidget {
                       _GpsDetailRow(
                         label: 'Location capture status',
                         value: isCaptured
-                            ? 'Captured (Static UI Preview)'
+                            ? 'GPS Coordinates Captured'
                             : 'Not captured yet',
                         valueColor: isCaptured
                             ? AppColors.delivered
@@ -367,69 +374,43 @@ class RiderTimestampGpsProofCard extends StatelessWidget {
                       ),
                       const Divider(height: 14, color: AppColors.border),
                       _GpsDetailRow(
-                        label: 'Timestamp',
+                        label: 'Device Capture Time (IST)',
                         value: isCaptured
-                            ? '08 Dec 2026, 06:28 AM (Dummy)'
-                            : 'Placeholder pending capture',
+                            ? RiderIstTimeUtils.formatIstDateTime(
+                                gpsProof!.capturedAtUtc,
+                              )
+                            : 'Pending capture',
                       ),
                       const Divider(height: 14, color: AppColors.border),
                       _GpsDetailRow(
-                        label: 'Latitude placeholder',
-                        value: isCaptured ? '19.0176° N (Dummy)' : '—',
+                        label: 'Latitude',
+                        value: isCaptured
+                            ? gpsProof!.latitude.toStringAsFixed(6)
+                            : '—',
                       ),
                       const Divider(height: 14, color: AppColors.border),
                       _GpsDetailRow(
-                        label: 'Longitude placeholder',
-                        value: isCaptured ? '72.8162° E (Dummy)' : '—',
+                        label: 'Longitude',
+                        value: isCaptured
+                            ? gpsProof!.longitude.toStringAsFixed(6)
+                            : '—',
                       ),
                       const Divider(height: 14, color: AppColors.border),
                       _GpsDetailRow(
-                        label: 'Location accuracy',
-                        value: isCaptured ? '± 12 m (Placeholder)' : '—',
+                        label: 'Accuracy',
+                        value: gpsProof?.accuracyMeters != null
+                            ? '± ${gpsProof!.accuracyMeters!.toStringAsFixed(1)} m'
+                            : '—',
                       ),
                     ],
                   ),
                 ),
-                if (isCaptured) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.delivered.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          size: 18,
-                          color: AppColors.delivered,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: BaseText(
-                            value:
-                                'Timestamp & GPS proof ready (dummy coordinates only).',
-                            showTranslation: false,
-                            style: semiBoldTextStyle(
-                              fontSize: fontSize12,
-                              color: AppColors.delivered,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 12),
                 SizedBox(
                   height: 44,
                   child: ElevatedButton.icon(
                     key: const Key('proof_capture_location_button'),
-                    onPressed: onCaptureLocation,
+                    onPressed: isBusy ? null : onCaptureLocation,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: AppColors.surface,
@@ -440,7 +421,9 @@ class RiderTimestampGpsProofCard extends StatelessWidget {
                     ),
                     icon: const Icon(Icons.my_location_rounded, size: 18),
                     label: Text(
-                      isCaptured ? 'Re-capture Location' : 'Capture Location',
+                      isCaptured
+                          ? 'Re-capture GPS Location'
+                          : 'Capture GPS Location',
                       style: semiBoldTextStyle(
                         fontSize: fontSize14,
                         color: AppColors.surface,
@@ -522,34 +505,42 @@ class _SelectedMethodPill extends StatelessWidget {
   }
 }
 
-/// Summary before submission + validation status or submitted confirmation banner.
+/// Pre-submission summary & backend confirmation/queued outcome card.
 class RiderProofSummaryCard extends StatelessWidget {
   const RiderProofSummaryCard({
     super.key,
     required this.selectedMethod,
     required this.isReadyToSubmit,
-    required this.isSubmitted,
+    required this.isServerConfirmed,
+    required this.isQueuedOffline,
     required this.attachmentSummary,
+    this.confirmedTimeDisplay,
   });
 
-  final RiderProofMethod? selectedMethod;
+  final RiderProofCaptureMethod? selectedMethod;
   final bool isReadyToSubmit;
-  final bool isSubmitted;
+  final bool isServerConfirmed;
+  final bool isQueuedOffline;
   final String attachmentSummary;
+  final String? confirmedTimeDisplay;
 
   @override
   Widget build(BuildContext context) {
+    final borderColor = isServerConfirmed
+        ? AppColors.delivered
+        : (isQueuedOffline ? AppColors.pending : AppColors.border);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: isSubmitted
+        color: isServerConfirmed
             ? AppColors.delivered.withValues(alpha: 0.1)
             : AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isSubmitted ? AppColors.delivered : AppColors.border,
-          width: isSubmitted ? 1.4 : 1.1,
+          color: borderColor,
+          width: isServerConfirmed || isQueuedOffline ? 1.4 : 1.1,
         ),
       ),
       child: Column(
@@ -558,22 +549,28 @@ class RiderProofSummaryCard extends StatelessWidget {
           Row(
             children: [
               Icon(
-                isSubmitted
+                isServerConfirmed
                     ? Icons.verified_rounded
-                    : Icons.assignment_turned_in_outlined,
-                color: isSubmitted ? AppColors.delivered : AppColors.primary,
+                    : (isQueuedOffline
+                          ? Icons.schedule_rounded
+                          : Icons.assignment_turned_in_outlined),
+                color: isServerConfirmed
+                    ? AppColors.delivered
+                    : (isQueuedOffline ? AppColors.pending : AppColors.primary),
                 size: 20,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: BaseText(
-                  value: isSubmitted
-                      ? 'Proof Submitted (UI Confirmation)'
-                      : 'Proof Summary Before Submission',
+                  value: isServerConfirmed
+                      ? 'Delivered & Verified by Backend'
+                      : (isQueuedOffline
+                            ? 'Queued Offline — Not Yet Confirmed'
+                            : 'Proof Summary Before Submission'),
                   showTranslation: false,
                   style: boldTextStyle(
                     fontSize: fontSize15,
-                    color: isSubmitted
+                    color: isServerConfirmed
                         ? AppColors.delivered
                         : AppColors.textPrimary,
                   ),
@@ -587,11 +584,15 @@ class RiderProofSummaryCard extends StatelessWidget {
             value: selectedMethod?.label ?? 'None selected',
           ),
           const SizedBox(height: 6),
-          _GpsDetailRow(
-            label: 'Attached proof',
-            value: attachmentSummary,
-          ),
-          if (!isReadyToSubmit) ...[
+          _GpsDetailRow(label: 'Attached proof', value: attachmentSummary),
+          if (confirmedTimeDisplay != null) ...[
+            const SizedBox(height: 6),
+            _GpsDetailRow(
+              label: 'Server timestamp',
+              value: confirmedTimeDisplay!,
+            ),
+          ],
+          if (!isReadyToSubmit && !isServerConfirmed && !isQueuedOffline) ...[
             const SizedBox(height: 10),
             Container(
               width: double.infinity,
@@ -601,26 +602,12 @@ class RiderProofSummaryCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: BaseText(
-                value:
-                    'Select a proof method and attach or capture proof to submit.',
+                value: 'Select Photo Proof or Timestamp + GPS Proof before confirming delivery.',
                 showTranslation: false,
                 style: semiBoldTextStyle(
                   fontSize: fontSize12,
                   color: AppColors.textPrimary,
                 ),
-              ),
-            ),
-          ],
-          if (isSubmitted) ...[
-            const SizedBox(height: 10),
-            BaseText(
-              value:
-                  'Presentation-only confirmation recorded. No server upload '
-                  'or inventory change occurred.',
-              showTranslation: false,
-              style: semiBoldTextStyle(
-                fontSize: fontSize12,
-                color: AppColors.delivered,
               ),
             ),
           ],

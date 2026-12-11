@@ -106,150 +106,158 @@ class ProductTable extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
         decoration: BoxDecoration(
+          color: product.isActive
+              ? null
+              : AppColors.background.withValues(alpha: 0.65),
           border: isLast
               ? null
               : const Border(bottom: BorderSide(color: AppColors.border)),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 4,
-              child: Row(
-                children: [
-                  ProductImagePreview(preset: product.imagePreset, size: 44),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        BaseText(
-                          value: product.name,
-                          showTranslation: false,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: boldTextStyle(
-                            fontSize: fontSize14,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        if (product.description.trim().isNotEmpty) ...[
-                          const SizedBox(height: 2),
+        child: Opacity(
+          opacity: product.isActive ? 1.0 : 0.78,
+          child: Row(
+            children: [
+              Expanded(
+                flex: 4,
+                child: Row(
+                  children: [
+                    ProductImagePreview(preset: product.imagePreset, size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           BaseText(
-                            value: product.description,
+                            value: product.name,
                             showTranslation: false,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: regularTextStyle(
-                              fontSize: fontSize11,
-                              color: AppColors.textSecondary,
+                            style: boldTextStyle(
+                              fontSize: fontSize14,
+                              color: product.isActive
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary,
                             ),
                           ),
+                          if (product.description.trim().isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            BaseText(
+                              value: product.description,
+                              showTranslation: false,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: regularTextStyle(
+                                fontSize: fontSize11,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: BaseText(
+                    value: product.category,
+                    showTranslation: false,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: mediumTextStyle(
+                      fontSize: fontSize13,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 8),
+              Expanded(
+                flex: 2,
                 child: BaseText(
-                  value: product.category,
+                  value: product.unit,
+                  showTranslation: false,
+                  style: regularTextStyle(
+                    fontSize: fontSize13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: BaseText(
+                  value: product.formattedPrice,
+                  showTranslation: false,
+                  style: boldTextStyle(
+                    fontSize: fontSize14,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ProductStatusBadge(isActive: product.isActive),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: BaseText(
+                  value: product.lastUpdated,
                   showTranslation: false,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: mediumTextStyle(
-                    fontSize: fontSize13,
-                    color: AppColors.textPrimary,
+                  style: regularTextStyle(
+                    fontSize: fontSize12,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              flex: 2,
-              child: BaseText(
-                value: product.unit,
-                showTranslation: false,
-                style: regularTextStyle(
-                  fontSize: fontSize13,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: BaseText(
-                value: product.formattedPrice,
-                showTranslation: false,
-                style: boldTextStyle(
-                  fontSize: fontSize14,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ProductStatusBadge(isActive: product.isActive),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: BaseText(
-                value: product.lastUpdated,
-                showTranslation: false,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: regularTextStyle(
-                  fontSize: fontSize12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-            SizedBox(
-              width: 158,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  IconButton(
-                    key: Key('admin_product_view_${product.id}'),
-                    tooltip: 'View details',
-                    onPressed: () => onViewProduct(product),
-                    icon: const Icon(
-                      Icons.visibility_outlined,
-                      size: 19,
-                      color: AppColors.textSecondary,
+              SizedBox(
+                width: 158,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      key: Key('admin_product_view_${product.id}'),
+                      tooltip: 'View details',
+                      onPressed: () => onViewProduct(product),
+                      icon: const Icon(
+                        Icons.visibility_outlined,
+                        size: 19,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    key: Key('admin_product_edit_${product.id}'),
-                    tooltip: 'Edit product',
-                    onPressed: () => onEditProduct(product),
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      size: 19,
-                      color: AppColors.primary,
+                    IconButton(
+                      key: Key('admin_product_edit_${product.id}'),
+                      tooltip: 'Edit product',
+                      onPressed: () => onEditProduct(product),
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        size: 19,
+                        color: AppColors.primary,
+                      ),
                     ),
-                  ),
-                  Tooltip(
-                    message: product.isActive
-                        ? 'Deactivate product'
-                        : 'Activate product',
-                    child: Switch.adaptive(
-                      key: Key('admin_product_toggle_${product.id}'),
-                      value: product.isActive,
-                      activeThumbColor: AppColors.surface,
-                      activeTrackColor: AppColors.primary,
-                      onChanged: (_) => onToggleAvailability(product),
+                    Tooltip(
+                      message: product.isActive
+                          ? 'Deactivate product'
+                          : 'Activate product',
+                      child: Switch.adaptive(
+                        key: Key('admin_product_toggle_${product.id}'),
+                        value: product.isActive,
+                        activeThumbColor: AppColors.surface,
+                        activeTrackColor: AppColors.primary,
+                        onChanged: (_) => onToggleAvailability(product),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -1,18 +1,17 @@
 import 'package:get/get.dart';
 
-import '../../models/wallet_presentation_item.dart';
+import '../../models/consumer_models.dart';
 
 class ConsumerTransactionDetailsController extends GetxController {
-  late final WalletTransactionPresentationItem transaction;
+  final Rxn<WalletTransactionRecord> transaction =
+      Rxn<WalletTransactionRecord>();
 
   @override
   void onInit() {
     super.onInit();
     final args = Get.arguments;
-    if (args is WalletTransactionPresentationItem) {
-      transaction = args;
-    } else {
-      transaction = WalletTransactionPresentationItem.categoryPlaceholders.first;
+    if (args is WalletTransactionRecord) {
+      transaction.value = args;
     }
   }
 }

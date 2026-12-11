@@ -78,16 +78,11 @@ class RiderMapLauncherService {
     // 3. Device-default map application fallback.
     if (_platform == TargetPlatform.iOS) {
       uris.add(
-        Uri.https('maps.apple.com', '/', {
-          'daddr': destination,
-          'dirflg': 'd',
-        }),
+        Uri.https('maps.apple.com', '/', {'daddr': destination, 'dirflg': 'd'}),
       );
     } else if (hasCoordinates) {
       uris.add(
-        Uri.parse(
-          'geo:$coordinateDest?q=$coordinateDest($encodedAddress)',
-        ),
+        Uri.parse('geo:$coordinateDest?q=$coordinateDest($encodedAddress)'),
       );
     } else {
       uris.add(Uri.parse('geo:0,0?q=$encodedAddress'));

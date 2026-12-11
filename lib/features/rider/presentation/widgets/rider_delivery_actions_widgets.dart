@@ -5,24 +5,19 @@ import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/base_text.dart';
-import '../../models/rider_delivery_action_state.dart';
-import '../../models/rider_route_presentation_item.dart';
-import '../../models/rider_stop_details_presentation_data.dart';
+import '../../models/rider_models.dart';
 import 'rider_route_widgets.dart';
 
-/// Top delivery summary showing stop #, reactive status, customer, address, and products.
+/// Top delivery summary showing stop #, reactive status, customer, address, and product.
 class RiderDeliveryActionSummaryCard extends StatelessWidget {
-  const RiderDeliveryActionSummaryCard({
-    super.key,
-    required this.details,
-    required this.currentStatus,
-  });
+  const RiderDeliveryActionSummaryCard({super.key, required this.stop});
 
-  final RiderStopDetailsPresentationData details;
-  final RiderStopStatus currentStatus;
+  final RiderRouteStop stop;
 
   @override
   Widget build(BuildContext context) {
+    final currentStatus = stop.fulfillmentStatus;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -46,7 +41,7 @@ class RiderDeliveryActionSummaryCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: BaseText(
-                  value: 'Stop #${details.stopNumber}',
+                  value: 'Stop #${stop.sequenceNo}',
                   showTranslation: false,
                   style: boldTextStyle(
                     fontSize: fontSize13,
@@ -54,7 +49,7 @@ class RiderDeliveryActionSummaryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
@@ -63,9 +58,26 @@ class RiderDeliveryActionSummaryCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: BaseText(
+              value: stop.paymentStatus.label,
+              showTranslation: false,
+              style: mediumTextStyle(
+                fontSize: fontSize11,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
           BaseText(
-            value: details.customerName,
+            value: stop.customerName,
             showTranslation: false,
             style: boldTextStyle(
               fontSize: fontSize18,
@@ -87,7 +99,7 @@ class RiderDeliveryActionSummaryCard extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: BaseText(
-                  value: details.deliveryAddress,
+                  value: stop.formattedAddress,
                   showTranslation: false,
                   style: regularTextStyle(
                     fontSize: fontSize13,
@@ -107,44 +119,27 @@ class RiderDeliveryActionSummaryCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                BaseText(
-                  value: 'Ordered Products & Quantities',
-                  showTranslation: false,
-                  style: boldTextStyle(
-                    fontSize: fontSize12,
-                    color: AppColors.textSecondary,
+                Expanded(
+                  child: BaseText(
+                    value: stop.productName.isNotEmpty
+                        ? stop.productName
+                        : 'Dairy Order',
+                    showTranslation: false,
+                    style: mediumTextStyle(
+                      fontSize: fontSize13,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 6),
-                ...details.products.map(
-                  (item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: BaseText(
-                            value: '${item.productName} (${item.variant})',
-                            showTranslation: false,
-                            style: mediumTextStyle(
-                              fontSize: fontSize13,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        BaseText(
-                          value: item.totalUnitsLabel,
-                          showTranslation: false,
-                          style: boldTextStyle(
-                            fontSize: fontSize13,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
+                const SizedBox(width: 8),
+                BaseText(
+                  value: stop.quantityAndUnitLabel,
+                  showTranslation: false,
+                  style: boldTextStyle(
+                    fontSize: fontSize13,
+                    color: AppColors.primary,
                   ),
                 ),
               ],
@@ -156,14 +151,16 @@ class RiderDeliveryActionSummaryCard extends StatelessWidget {
   }
 }
 
-/// Visual confirmation card shown after marking a stop Delivered locally.
+/// Visual confirmation card shown after server confirms Delivered.
 class RiderDeliverySuccessCard extends StatelessWidget {
   const RiderDeliverySuccessCard({
     super.key,
-    required this.deliveryTimePlaceholder,
+    required this.recordedTimeDisplay,
+    required this.proofSummary,
   });
 
-  final String deliveryTimePlaceholder;
+  final String recordedTimeDisplay;
+  final String proofSummary;
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +186,7 @@ class RiderDeliverySuccessCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 BaseText(
-                  value: 'Delivery marked as Delivered',
+                  value: 'Confirmed Delivered by Server',
                   showTranslation: false,
                   style: boldTextStyle(
                     fontSize: fontSize15,
@@ -198,11 +195,20 @@ class RiderDeliverySuccessCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 BaseText(
-                  value: 'Delivery time: $deliveryTimePlaceholder',
+                  value: 'Server timestamp: $recordedTimeDisplay',
                   showTranslation: false,
                   style: semiBoldTextStyle(
                     fontSize: fontSize13,
                     color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                BaseText(
+                  value: 'Proof: $proofSummary',
+                  showTranslation: false,
+                  style: regularTextStyle(
+                    fontSize: fontSize12,
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -214,14 +220,18 @@ class RiderDeliverySuccessCard extends StatelessWidget {
   }
 }
 
-/// Visual feedback card shown after confirming Not Delivered with a selected reason.
+/// Visual card shown when stop is finalized Not Delivered on the server.
 class RiderDeliveryNotDeliveredCard extends StatelessWidget {
   const RiderDeliveryNotDeliveredCard({
     super.key,
     required this.reason,
+    this.note,
+    this.recordedTimeDisplay,
   });
 
   final String reason;
+  final String? note;
+  final String? recordedTimeDisplay;
 
   @override
   Widget build(BuildContext context) {
@@ -249,7 +259,7 @@ class RiderDeliveryNotDeliveredCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 BaseText(
-                  value: 'Delivery marked as Not Delivered',
+                  value: 'Confirmed Not Delivered by Server',
                   showTranslation: false,
                   style: boldTextStyle(
                     fontSize: fontSize15,
@@ -258,13 +268,37 @@ class RiderDeliveryNotDeliveredCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 BaseText(
-                  value: 'Reason: $reason',
+                  value:
+                      'Reason: ${RiderFailureReason.formatForDisplay(reason)}',
                   showTranslation: false,
                   style: semiBoldTextStyle(
                     fontSize: fontSize13,
                     color: AppColors.textPrimary,
                   ),
                 ),
+                if (note != null && note!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  BaseText(
+                    value: 'Note: $note',
+                    showTranslation: false,
+                    style: regularTextStyle(
+                      fontSize: fontSize12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+                if (recordedTimeDisplay != null &&
+                    recordedTimeDisplay != '—') ...[
+                  const SizedBox(height: 2),
+                  BaseText(
+                    value: 'Recorded at: $recordedTimeDisplay',
+                    showTranslation: false,
+                    style: regularTextStyle(
+                      fontSize: fontSize12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -274,13 +308,21 @@ class RiderDeliveryNotDeliveredCard extends StatelessWidget {
   }
 }
 
-/// 7:00 AM IST delivery lockout demonstration banner.
+/// 07:00 IST delivery lockout card rendered when server reports lockout / missed delivery window.
 class RiderDeliveryLockoutCard extends StatelessWidget {
-  const RiderDeliveryLockoutCard({super.key});
+  const RiderDeliveryLockoutCard({
+    super.key,
+    this.serverMessage,
+    this.lockoutDisplay = '07:00 AM IST (Asia/Kolkata)',
+  });
+
+  final String? serverMessage;
+  final String lockoutDisplay;
 
   @override
   Widget build(BuildContext context) {
     return Container(
+      key: const Key('delivery_actions_lockout_card'),
       width: double.infinity,
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
@@ -301,10 +343,10 @@ class RiderDeliveryLockoutCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: BaseText(
-                  value: 'Delivery window closed',
+                  value: 'Delivery window closed ($lockoutDisplay)',
                   showTranslation: false,
                   style: boldTextStyle(
-                    fontSize: fontSize16,
+                    fontSize: fontSize15,
                     color: AppColors.notDelivered,
                   ),
                 ),
@@ -322,7 +364,7 @@ class RiderDeliveryLockoutCard extends StatelessWidget {
               ),
             ),
             child: BaseText(
-              value: 'Reason: Missed delivery window',
+              value: 'Reason: ${RiderFailureReason.missedDeliveryWindowApi}',
               showTranslation: false,
               style: boldTextStyle(
                 fontSize: fontSize13,
@@ -332,7 +374,9 @@ class RiderDeliveryLockoutCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           BaseText(
-            value: 'Customer is not charged for a missed delivery window.',
+            value:
+                serverMessage ??
+                'Customer is not charged for a missed delivery window.',
             showTranslation: false,
             style: semiBoldTextStyle(
               fontSize: fontSize13,
@@ -346,7 +390,7 @@ class RiderDeliveryLockoutCard extends StatelessWidget {
   }
 }
 
-/// Bottom sheet requiring the rider to pick one Not Delivered reason before confirming.
+/// Bottom sheet requiring a backend-supported Not Delivered reason + optional note.
 class RiderNotDeliveredReasonSheet extends StatefulWidget {
   const RiderNotDeliveredReasonSheet({
     super.key,
@@ -354,7 +398,7 @@ class RiderNotDeliveredReasonSheet extends StatefulWidget {
     required this.onCancel,
   });
 
-  final ValueChanged<RiderNotDeliveredReason> onConfirm;
+  final void Function(RiderFailureReason reason, String? note) onConfirm;
   final VoidCallback onCancel;
 
   @override
@@ -364,7 +408,14 @@ class RiderNotDeliveredReasonSheet extends StatefulWidget {
 
 class _RiderNotDeliveredReasonSheetState
     extends State<RiderNotDeliveredReasonSheet> {
-  RiderNotDeliveredReason? _selectedReason;
+  RiderFailureReason? _selectedReason;
+  final TextEditingController _noteController = TextEditingController();
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -374,125 +425,150 @@ class _RiderNotDeliveredReasonSheetState
         borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              BaseText(
-                value: 'Select Not Delivered Reason',
-                showTranslation: false,
-                style: boldTextStyle(
-                  fontSize: fontSize18,
-                  color: AppColors.textPrimary,
+          padding: EdgeInsets.fromLTRB(
+            20,
+            18,
+            20,
+            20 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BaseText(
+                  value: 'Select Not Delivered Reason',
+                  showTranslation: false,
+                  style: boldTextStyle(
+                    fontSize: fontSize18,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              BaseText(
-                value: 'Select one reason before confirming.',
-                showTranslation: false,
-                style: regularTextStyle(
-                  fontSize: fontSize13,
-                  color: AppColors.textSecondary,
+                const SizedBox(height: 4),
+                BaseText(
+                  value: 'Select one mandatory reason before confirming.',
+                  showTranslation: false,
+                  style: regularTextStyle(
+                    fontSize: fontSize13,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              ...RiderNotDeliveredReason.values.map((reason) {
-                final isSelected = _selectedReason == reason;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: InkWell(
-                    key: Key('not_delivered_reason_${reason.name}'),
-                    onTap: () => setState(() => _selectedReason = reason),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.notDelivered.withValues(alpha: 0.08)
-                            : AppColors.background,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSelected
-                              ? AppColors.notDelivered
-                              : AppColors.border,
-                          width: isSelected ? 1.4 : 1,
+                const SizedBox(height: 12),
+                ...RiderFailureReason.values.map((reason) {
+                  final isSelected = _selectedReason == reason;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: InkWell(
+                      key: Key('not_delivered_reason_${reason.name}'),
+                      onTap: () => setState(() => _selectedReason = reason),
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            isSelected
-                                ? Icons.radio_button_checked_rounded
-                                : Icons.radio_button_unchecked_rounded,
-                            size: 20,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? AppColors.notDelivered.withValues(alpha: 0.08)
+                              : AppColors.background,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
                             color: isSelected
                                 ? AppColors.notDelivered
-                                : AppColors.textSecondary,
+                                : AppColors.border,
+                            width: isSelected ? 1.4 : 1,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: BaseText(
-                              value: reason.label,
-                              showTranslation: false,
-                              style: semiBoldTextStyle(
-                                fontSize: fontSize14,
-                                color: AppColors.textPrimary,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isSelected
+                                  ? Icons.radio_button_checked_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              size: 20,
+                              color: isSelected
+                                  ? AppColors.notDelivered
+                                  : AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: BaseText(
+                                value: reason.label,
+                                showTranslation: false,
+                                style: semiBoldTextStyle(
+                                  fontSize: fontSize14,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 46,
-                      child: OutlinedButton(
-                        key: const Key('not_delivered_cancel_button'),
-                        onPressed: widget.onCancel,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.textPrimary,
-                          side: const BorderSide(color: AppColors.border),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          'Cancel',
-                          style: semiBoldTextStyle(
-                            fontSize: fontSize14,
-                            color: AppColors.textPrimary,
-                          ),
+                          ],
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: AppButton(
-                      key: const Key('not_delivered_confirm_button'),
-                      text: 'Confirm',
-                      height: 46,
-                      borderRadius: 12,
-                      backgroundColor: AppColors.notDelivered,
-                      onPressed: _selectedReason == null
-                          ? null
-                          : () => widget.onConfirm(_selectedReason!),
+                  );
+                }),
+                const SizedBox(height: 6),
+                TextField(
+                  key: const Key('not_delivered_note_field'),
+                  controller: _noteController,
+                  maxLines: 2,
+                  maxLength: 160,
+                  decoration: InputDecoration(
+                    labelText: 'Optional note (e.g. gate intercom unreachable)',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
                     ),
+                    filled: true,
+                    fillColor: AppColors.background,
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 46,
+                        child: OutlinedButton(
+                          key: const Key('not_delivered_cancel_button'),
+                          onPressed: widget.onCancel,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.textPrimary,
+                            side: const BorderSide(color: AppColors.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            'Cancel',
+                            style: semiBoldTextStyle(
+                              fontSize: fontSize14,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: AppButton(
+                        key: const Key('not_delivered_confirm_button'),
+                        text: 'Continue',
+                        height: 46,
+                        borderRadius: 12,
+                        backgroundColor: AppColors.notDelivered,
+                        onPressed: _selectedReason == null
+                            ? null
+                            : () => widget.onConfirm(
+                                _selectedReason!,
+                                _noteController.text.trim(),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -20,8 +20,7 @@ class DummyAdminProducts {
     AdminProductModel(
       id: 'prod_buffalo_milk_500',
       name: 'Buffalo Milk',
-      description:
-          'Rich and creamy pure buffalo milk ideal for tea, curd, and desserts.',
+      description: 'Rich and creamy pure buffalo milk ideal for tea, curd, and desserts.',
       category: 'Milk',
       unit: '500 ml',
       priceInr: 35,
@@ -32,8 +31,7 @@ class DummyAdminProducts {
     AdminProductModel(
       id: 'prod_full_cream_1l',
       name: 'Full Cream Milk',
-      description:
-          'Full-cream standardized milk with rich malai layer and high nutrition.',
+      description: 'Full-cream standardized milk with rich malai layer and high nutrition.',
       category: 'Milk',
       unit: '1 L',
       priceInr: 68,
@@ -44,8 +42,7 @@ class DummyAdminProducts {
     AdminProductModel(
       id: 'prod_toned_milk_1l',
       name: 'Toned Milk',
-      description:
-          'Low-fat everyday toned milk suited for light daily family consumption.',
+      description: 'Low-fat everyday toned milk suited for light daily family consumption.',
       category: 'Milk',
       unit: '1 L',
       priceInr: 56,
@@ -56,8 +53,7 @@ class DummyAdminProducts {
     AdminProductModel(
       id: 'prod_fresh_curd_500',
       name: 'Fresh Curd',
-      description:
-          'Thick, homestyle cultured curd set in hygienic temperature-controlled cups.',
+      description: 'Thick, homestyle cultured curd set in hygienic temperature-controlled cups.',
       category: 'Curd & Yogurt',
       unit: '500 g',
       priceInr: 40,

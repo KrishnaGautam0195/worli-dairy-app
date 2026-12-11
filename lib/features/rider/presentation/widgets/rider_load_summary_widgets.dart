@@ -3,17 +3,21 @@ import 'package:flutter/material.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
+import '../../../../core/widgets/app_shimmer.dart';
 import '../../../../core/widgets/base_text.dart';
 import '../../models/rider_load_summary_item.dart';
+import '../../models/rider_models.dart';
 
-/// Top overview card displaying delivery date, heading, and static load summary counts.
+/// Top overview card displaying delivery date and live calculated load totals.
 class RiderLoadOverviewCard extends StatelessWidget {
   const RiderLoadOverviewCard({
     super.key,
-    required this.datePlaceholder,
+    required this.dateLabel,
+    required this.loadResult,
   });
 
-  final String datePlaceholder;
+  final String dateLabel;
+  final RiderLoadCalculationResult loadResult;
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +60,7 @@ class RiderLoadOverviewCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: BaseText(
-                  value: datePlaceholder,
+                  value: dateLabel,
                   showTranslation: false,
                   style: boldTextStyle(
                     fontSize: fontSize11,
@@ -68,7 +72,9 @@ class RiderLoadOverviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           BaseText(
-            value: 'Worli Dairy Hub Collection (Static UI Values)',
+            value: loadResult.excludedStopCount > 0
+                ? 'Calculated from eligible route stops (${loadResult.excludedStopCount} cancelled/released excluded)'
+                : 'Calculated directly from your assigned route stops',
             showTranslation: false,
             style: regularTextStyle(
               fontSize: fontSize12,
@@ -76,27 +82,27 @@ class RiderLoadOverviewCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          const Row(
+          Row(
             children: [
               Expanded(
                 child: _OverviewStatBox(
-                  label: 'Total product units to collect',
-                  value: '52',
+                  label: 'Total quantity',
+                  value: '${loadResult.totalUnits}',
                   valueColor: AppColors.accent,
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: _OverviewStatBox(
-                  label: 'Different products',
-                  value: '6',
+                  label: 'Product & unit lines',
+                  value: '${loadResult.distinctProducts}',
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: _OverviewStatBox(
-                  label: 'Assigned stops',
-                  value: '18',
+                  label: 'Eligible stops',
+                  value: '${loadResult.eligibleStopCount}',
                 ),
               ),
             ],
@@ -125,9 +131,7 @@ class _OverviewStatBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppColors.surface.withValues(alpha: 0.18),
-        ),
+        border: Border.all(color: AppColors.surface.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +162,49 @@ class _OverviewStatBox extends StatelessWidget {
   }
 }
 
-/// Local presentation-only checklist summary showing collected vs pending items.
+/// Warning banner if any stop on the assigned route lacks product/unit/quantity fields.
+class RiderLoadIncompleteDataBanner extends StatelessWidget {
+  const RiderLoadIncompleteDataBanner({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.accent.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.accent),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 18,
+            color: AppColors.textPrimary,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: BaseText(
+              value: message,
+              showTranslation: false,
+              style: semiBoldTextStyle(
+                fontSize: fontSize12,
+                color: AppColors.textPrimary,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Local crate-loading checklist summary showing collected vs remaining items.
 class RiderChecklistSummaryCard extends StatelessWidget {
   const RiderChecklistSummaryCard({
     super.key,
@@ -183,7 +229,7 @@ class RiderChecklistSummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           BaseText(
-            value: 'Collection Checklist Status (Local Preview)',
+            value: 'Hub Collection Checklist (Device Local)',
             showTranslation: false,
             style: boldTextStyle(
               fontSize: fontSize13,
@@ -261,10 +307,7 @@ class _ChecklistPill extends StatelessWidget {
                 BaseText(
                   value: count,
                   showTranslation: false,
-                  style: boldTextStyle(
-                    fontSize: fontSize18,
-                    color: color,
-                  ),
+                  style: boldTextStyle(fontSize: fontSize18, color: color),
                 ),
               ],
             ),
@@ -275,7 +318,7 @@ class _ChecklistPill extends StatelessWidget {
   }
 }
 
-/// Product load card with placeholder image, variant, prominent quantity, and checklist toggle.
+/// Product & unit load card computed from assigned backend stops.
 class RiderLoadProductCard extends StatelessWidget {
   const RiderLoadProductCard({
     super.key,
@@ -284,7 +327,7 @@ class RiderLoadProductCard extends StatelessWidget {
     required this.onToggleCollected,
   });
 
-  final RiderLoadSummaryItem item;
+  final RiderCalculatedLoadItem item;
   final bool isCollected;
   final VoidCallback onToggleCollected;
 
@@ -300,7 +343,7 @@ class RiderLoadProductCard extends StatelessWidget {
           : AppColors.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        key: Key('load_item_${item.id}'),
+        key: Key('load_item_${item.key}'),
         onTap: onToggleCollected,
         borderRadius: BorderRadius.circular(16),
         child: Container(
@@ -316,7 +359,6 @@ class RiderLoadProductCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Product placeholder tile
               Container(
                 width: 54,
                 height: 54,
@@ -328,7 +370,7 @@ class RiderLoadProductCard extends StatelessWidget {
                   border: Border.all(color: AppColors.border),
                 ),
                 child: Icon(
-                  item.icon,
+                  Icons.local_drink_rounded,
                   size: 26,
                   color: isCollected ? AppColors.delivered : AppColors.primary,
                 ),
@@ -362,10 +404,29 @@ class RiderLoadProductCard extends StatelessWidget {
                             border: Border.all(color: AppColors.border),
                           ),
                           child: BaseText(
-                            value: item.variant,
+                            value: item.unit,
                             showTranslation: false,
                             style: semiBoldTextStyle(
                               fontSize: fontSize12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: BaseText(
+                            value: '${item.stopCount} stop(s)',
+                            showTranslation: false,
+                            style: mediumTextStyle(
+                              fontSize: fontSize11,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -394,7 +455,6 @@ class RiderLoadProductCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              // Prominent required quantity + unit
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -411,7 +471,7 @@ class RiderLoadProductCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         BaseText(
-                          value: '${item.requiredQuantity}',
+                          value: '${item.totalQuantity}',
                           showTranslation: false,
                           style: boldTextStyle(
                             fontSize: fontSize18,
@@ -419,28 +479,20 @@ class RiderLoadProductCard extends StatelessWidget {
                           ),
                         ),
                         BaseText(
-                          value: item.measurementUnit,
+                          value: item.unit,
                           showTranslation: false,
                           style: semiBoldTextStyle(
-                            fontSize: fontSize11,
+                            fontSize: fontSize10,
                             color: AppColors.textPrimary,
                           ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  Icon(status.icon, size: 20, color: status.color),
                 ],
               ),
-              const SizedBox(width: 8),
-              Checkbox(
-                key: Key('load_checkbox_${item.id}'),
-                value: isCollected,
-                onChanged: (_) => onToggleCollected(),
-                activeColor: AppColors.delivered,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(5),
-                ),
-              ),
             ],
           ),
         ),
@@ -449,91 +501,24 @@ class RiderLoadProductCard extends StatelessWidget {
   }
 }
 
-/// Important reminder section for riders before departing the hub.
-class RiderHubImportantInfoCard extends StatelessWidget {
-  const RiderHubImportantInfoCard({super.key});
+class RiderLoadLoadingPlaceholder extends StatelessWidget {
+  const RiderLoadLoadingPlaceholder({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.accent),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.info_outline_rounded,
-                size: 18,
-                color: AppColors.textPrimary,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: BaseText(
-                  value: 'Important Hub Checklist Reminders',
-                  showTranslation: false,
-                  style: boldTextStyle(
-                    fontSize: fontSize14,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const _ReminderBullet(
-            text: 'Verify product quantities before leaving the hub.',
-          ),
-          const SizedBox(height: 4),
-          const _ReminderBullet(
-            text: 'Check product variants and packaging seals carefully.',
-          ),
-          const SizedBox(height: 4),
-          const _ReminderBullet(
-            text: 'Contact the hub/admin immediately if there is a mismatch.',
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReminderBullet extends StatelessWidget {
-  const _ReminderBullet({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Container(
-            width: 5,
-            height: 5,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: BaseText(
-            value: text,
-            showTranslation: false,
-            style: regularTextStyle(
-              fontSize: fontSize13,
-              color: AppColors.textPrimary,
-              height: 1.35,
+        const AppShimmer(height: 150, width: double.infinity, borderRadius: 18),
+        const SizedBox(height: 14),
+        ...List.generate(
+          3,
+          (_) => const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: AppShimmer(
+              height: 82,
+              width: double.infinity,
+              borderRadius: 16,
             ),
           ),
         ),

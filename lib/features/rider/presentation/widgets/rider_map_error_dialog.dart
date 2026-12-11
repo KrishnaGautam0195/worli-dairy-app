@@ -12,10 +12,7 @@ import '../../../../core/widgets/base_text.dart';
 class RiderMapErrorDialog {
   const RiderMapErrorDialog._();
 
-  static void show({
-    required String address,
-    required String errorMessage,
-  }) {
+  static void show({required String address, required String errorMessage}) {
     final RxBool addressCopied = false.obs;
 
     Get.dialog<void>(
@@ -25,11 +22,7 @@ class RiderMapErrorDialog {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
-            const Icon(
-              Icons.map_outlined,
-              color: AppColors.error,
-              size: 22,
-            ),
+            const Icon(Icons.map_outlined, color: AppColors.error, size: 22),
             const SizedBox(width: 8),
             Expanded(
               child: BaseText(

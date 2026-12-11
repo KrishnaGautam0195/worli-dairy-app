@@ -5,7 +5,6 @@ import '../../../../../core/base_view/base_view.dart';
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/utils/font_sizes.dart';
 import '../../../../../core/utils/text_styles.dart';
-import '../../../../../core/widgets/app_button.dart';
 import '../../../../../core/widgets/base_text.dart';
 import '../../widgets/rider_load_summary_widgets.dart';
 import '../../widgets/rider_route_widgets.dart';
@@ -40,6 +39,14 @@ class RiderLoadSummaryScreen extends BaseView<RiderLoadSummaryController> {
           color: AppColors.textPrimary,
         ),
       ),
+      actions: [
+        IconButton(
+          key: const Key('load_summary_refresh_button'),
+          tooltip: 'Refresh Load',
+          onPressed: controller.refreshLoad,
+          icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+        ),
+      ],
     );
   }
 
@@ -48,33 +55,54 @@ class RiderLoadSummaryScreen extends BaseView<RiderLoadSummaryController> {
     return SafeArea(
       top: false,
       child: Obx(() {
-        final isEmpty = controller.showEmptyState.value;
-        final collectedCount = controller.collectedCount;
-        final pendingCount = controller.pendingCount;
+        final isLoading = controller.isLoading;
+        final error = controller.errorMessage;
+        final snapshot = controller.snapshot;
+        final loadResult = controller.loadResult;
+        final items = controller.items;
         // Read observable set length to subscribe Obx to checklist toggles.
-        final _ = controller.collectedIds.length;
+        final _ = controller.collectedKeys.length;
 
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  RiderLoadOverviewCard(
-                    datePlaceholder: controller.deliveryDatePlaceholder,
-                  ),
-                  const SizedBox(height: 14),
-                  RiderChecklistSummaryCard(
-                    collectedCount: collectedCount,
-                    pendingCount: pendingCount,
-                  ),
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: BaseText(
+        return RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: controller.refreshLoad,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isLoading && snapshot == null)
+                      const RiderLoadLoadingPlaceholder()
+                    else if (error != null && snapshot == null)
+                      RiderErrorStateCard(
+                        title: 'Unable to Calculate Load',
+                        message: error,
+                        onRetry: controller.refreshLoad,
+                      )
+                    else ...[
+                      RiderLoadOverviewCard(
+                        dateLabel: controller.deliveryDateLabel,
+                        loadResult: loadResult,
+                      ),
+                      const SizedBox(height: 14),
+                      if (loadResult.hasIncompleteData &&
+                          loadResult.incompleteDataReason != null) ...[
+                        RiderLoadIncompleteDataBanner(
+                          message: loadResult.incompleteDataReason!,
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      if (items.isNotEmpty) ...[
+                        RiderChecklistSummaryCard(
+                          collectedCount: controller.collectedCount,
+                          pendingCount: controller.pendingCount,
+                        ),
+                        const SizedBox(height: 18),
+                        BaseText(
                           value: 'Product-Wise Load List',
                           showTranslation: false,
                           style: boldTextStyle(
@@ -82,66 +110,33 @@ class RiderLoadSummaryScreen extends BaseView<RiderLoadSummaryController> {
                             color: AppColors.textPrimary,
                           ),
                         ),
-                      ),
-                      TextButton.icon(
-                        key: const Key('rider_load_toggle_empty'),
-                        onPressed: controller.toggleEmptyState,
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
+                        const SizedBox(height: 8),
+                        ...items.map(
+                          (item) => Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: RiderLoadProductCard(
+                              item: item,
+                              isCollected: controller.isCollected(item.key),
+                              onToggleCollected: () =>
+                                  controller.toggleItemCollected(item.key),
+                            ),
                           ),
                         ),
-                        icon: Icon(
-                          isEmpty
-                              ? Icons.inventory_2_rounded
-                              : Icons.inbox_outlined,
-                          size: 17,
+                      ] else ...[
+                        RiderRouteMessageStateCard(
+                          icon: Icons.inventory_2_outlined,
+                          title: snapshot?.hasAssignedRoute == true
+                              ? 'No eligible products in load'
+                              : 'No route assigned',
+                          description: snapshot?.hasAssignedRoute == true
+                              ? 'All stops on today\'s route were cancelled, released, or have no deliverable quantities.'
+                              : 'Hub stock quantities will be calculated automatically once your daily route is assigned.',
+                          badgeText: '0 Required Products',
                         ),
-                        label: Text(
-                          isEmpty ? 'Show Load' : 'Empty State',
-                          style: semiBoldTextStyle(
-                            fontSize: fontSize12,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
+                      ],
                     ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (isEmpty) ...[
-                    const RiderRouteMessageStateCard(
-                      icon: Icons.inventory_2_outlined,
-                      title: 'No load summary available',
-                      description:
-                          'Assigned hub stock quantities for today\'s shift will '
-                          'appear here once your route load sheet is generated.',
-                      badgeText: 'Empty Load State Preview',
-                    ),
-                    const SizedBox(height: 14),
-                    AppButton(
-                      text: 'Show Sample Load',
-                      height: 46,
-                      borderRadius: 12,
-                      onPressed: controller.toggleEmptyState,
-                    ),
-                  ] else ...[
-                    ...controller.items.map(
-                      (item) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: RiderLoadProductCard(
-                          item: item,
-                          isCollected: controller.isCollected(item.id),
-                          onToggleCollected: () =>
-                              controller.toggleItemCollected(item.id),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const RiderHubImportantInfoCard(),
                   ],
-                ],
+                ),
               ),
             ),
           ),

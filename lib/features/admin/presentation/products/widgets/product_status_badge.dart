@@ -7,10 +7,7 @@ import '../../../../../core/widgets/base_text.dart';
 
 /// Displays Active or Inactive product availability status badge.
 class ProductStatusBadge extends StatelessWidget {
-  const ProductStatusBadge({
-    super.key,
-    required this.isActive,
-  });
+  const ProductStatusBadge({super.key, required this.isActive});
 
   final bool isActive;
 
@@ -41,10 +38,7 @@ class ProductStatusBadge extends StatelessWidget {
           BaseText(
             value: label,
             showTranslation: false,
-            style: boldTextStyle(
-              fontSize: fontSize11,
-              color: badgeColor,
-            ),
+            style: boldTextStyle(fontSize: fontSize11, color: badgeColor),
           ),
         ],
       ),

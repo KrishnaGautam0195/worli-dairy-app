@@ -1,24 +1,50 @@
 import 'package:get/get.dart';
 
 import '../../../../core/routes/app_routes.dart';
-import '../../models/subscription_presentation_item.dart';
+import '../../data/consumer_repository.dart';
+import '../../models/consumer_models.dart';
 
 class ConsumerSubscriptionsController extends GetxController {
-  final RxBool showEmptyPreview = false.obs;
+  ConsumerSubscriptionsController({ConsumerRepository? repository})
+    : _repositoryOverride = repository;
 
-  final List<SubscriptionPresentationItem> placeholderSubscriptions = const [
-    SubscriptionPresentationItem.neutralPlaceholder,
-  ];
+  final ConsumerRepository? _repositoryOverride;
+  ConsumerRepository get _repository =>
+      _repositoryOverride ?? ConsumerRepositoryResolver.resolve();
 
-  void toggleEmptyPreview() {
-    showEmptyPreview.value = !showEmptyPreview.value;
+  final RxList<ConsumerSubscription> subscriptions =
+      <ConsumerSubscription>[].obs;
+  final RxBool isLoading = true.obs;
+  final RxnString errorMessage = RxnString();
+
+  @override
+  void onInit() {
+    super.onInit();
+    loadSubscriptions();
   }
 
-  void openCreateSubscription() {
-    Get.toNamed(AppRoutes.consumerCreateSubscription);
+  Future<void> loadSubscriptions() async {
+    isLoading.value = true;
+    errorMessage.value = null;
+    try {
+      final list = await _repository.fetchSubscriptions();
+      subscriptions.assignAll(list);
+    } on ConsumerApiException catch (e) {
+      errorMessage.value = e.message;
+    } catch (_) {
+      errorMessage.value = 'Unable to load subscriptions right now.';
+    } finally {
+      isLoading.value = false;
+    }
   }
 
-  void openSubscriptionDetails(SubscriptionPresentationItem item) {
-    Get.toNamed(AppRoutes.consumerSubscriptionDetails, arguments: item);
+  Future<void> openCreateSubscription() async {
+    await Get.toNamed(AppRoutes.consumerCreateSubscription);
+    await loadSubscriptions();
+  }
+
+  Future<void> openSubscriptionDetails(ConsumerSubscription item) async {
+    await Get.toNamed(AppRoutes.consumerSubscriptionDetails, arguments: item);
+    await loadSubscriptions();
   }
 }

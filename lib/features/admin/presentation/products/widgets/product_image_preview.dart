@@ -29,11 +29,7 @@ class ProductImagePreview extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Icon(
-            preset.icon,
-            color: preset.tint,
-            size: size * 0.5,
-          ),
+          Icon(preset.icon, color: preset.tint, size: size * 0.5),
           Positioned(
             right: 4,
             bottom: 4,

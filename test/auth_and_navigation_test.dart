@@ -65,6 +65,7 @@ void main() {
   setUp(() {
     Get.testMode = true;
     Get.reset();
+    Get.put<AuthRepository>(MockAuthRepository(), permanent: true);
     Get.put<AuthSessionService>(AuthSessionService(), permanent: true);
   });
 
@@ -75,22 +76,25 @@ void main() {
   group('MockAuthRepository static flow', () {
     final repo = MockAuthRepository();
 
-    test('Any valid phone number requests OTP and verifies with 123456', () async {
-      final req = await repo.requestOtp(
-        role: UserRole.consumer,
-        phoneNumber: '9999999999',
-      );
-      expect(req.isSuccess, isTrue);
+    test(
+      'Any valid phone number requests OTP and verifies with 123456',
+      () async {
+        final req = await repo.requestOtp(
+          role: UserRole.consumer,
+          phoneNumber: '9999999999',
+        );
+        expect(req.isSuccess, isTrue);
 
-      final verify = await repo.verifyOtp(
-        role: UserRole.consumer,
-        phoneNumber: '9999999999',
-        otp: '123456',
-      );
-      expect(verify.isSuccess, isTrue);
-      expect(verify.user?.phone, '9999999999');
-      expect(verify.user?.role, UserRole.consumer);
-    });
+        final verify = await repo.verifyOtp(
+          role: UserRole.consumer,
+          phoneNumber: '9999999999',
+          otp: '123456',
+        );
+        expect(verify.isSuccess, isTrue);
+        expect(verify.user?.phone, '9999999999');
+        expect(verify.user?.role, UserRole.consumer);
+      },
+    );
 
     test('Rider verifies with 123456 and preserves rider role', () async {
       final verify = await repo.verifyOtp(
@@ -149,7 +153,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byKey(const Key('otp_text_field')), '123456');
+        await tester.enterText(
+          find.byKey(const Key('otp_text_field')),
+          '123456',
+        );
         await tester.tap(find.byKey(const Key('verify_otp_button')));
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump(const Duration(milliseconds: 400));
@@ -159,11 +166,26 @@ void main() {
 
         // Verify 5 bottom navigation items
         final bottomNav = find.byType(BottomNavigationBar);
-        expect(find.descendant(of: bottomNav, matching: find.text('Home')), findsOneWidget);
-        expect(find.descendant(of: bottomNav, matching: find.text('Products')), findsOneWidget);
-        expect(find.descendant(of: bottomNav, matching: find.text('Deliveries')), findsOneWidget);
-        expect(find.descendant(of: bottomNav, matching: find.text('Wallet')), findsOneWidget);
-        expect(find.descendant(of: bottomNav, matching: find.text('Profile')), findsOneWidget);
+        expect(
+          find.descendant(of: bottomNav, matching: find.text('Home')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: bottomNav, matching: find.text('Products')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: bottomNav, matching: find.text('Deliveries')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: bottomNav, matching: find.text('Wallet')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: bottomNav, matching: find.text('Profile')),
+          findsOneWidget,
+        );
 
         // Verify Home Dashboard sections
         expect(find.text('Good morning'), findsOneWidget);
@@ -177,7 +199,9 @@ void main() {
         expect(find.text('Quick Actions'), findsOneWidget);
 
         // Navigate to Subscriptions from Home -> Manage Subscription
-        final manageSubBtn = find.byKey(const Key('home_manage_subscription_button'));
+        final manageSubBtn = find.byKey(
+          const Key('home_manage_subscription_button'),
+        );
         await tester.ensureVisible(manageSubBtn);
         await tester.tap(manageSubBtn);
         await tester.pumpAndSettle();
@@ -186,7 +210,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Navigate to Offers & Rewards from Home -> View All
-        final viewAllOffersBtn = find.byKey(const Key('home_offers_view_all_button'));
+        final viewAllOffersBtn = find.byKey(
+          const Key('home_offers_view_all_button'),
+        );
         await tester.ensureVisible(viewAllOffersBtn);
         await tester.tap(viewAllOffersBtn);
         await tester.pumpAndSettle();
@@ -195,7 +221,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Quick Action: Browse Products switches to Products Catalogue
-        final browseProductsTile = find.byKey(const Key('quick_action_browse_products'));
+        final browseProductsTile = find.byKey(
+          const Key('quick_action_browse_products'),
+        );
         await tester.ensureVisible(browseProductsTile);
         await tester.tap(browseProductsTile);
         await tester.pumpAndSettle();
@@ -239,7 +267,9 @@ void main() {
         expect(find.text('Cow Milk'), findsOneWidget);
         expect(find.text('₹60'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('product_details_subscribe_button')));
+        await tester.tap(
+          find.byKey(const Key('product_details_subscribe_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerCreateSubscriptionScreen), findsOneWidget);
         await tester.pageBack();
@@ -255,7 +285,9 @@ void main() {
         expect(find.byType(ConsumerDashboardScreen), findsOneWidget);
 
         // Logout clears session and returns to Role Selection
-        await tester.tap(find.descendant(of: bottomNav, matching: find.text('Profile')));
+        await tester.tap(
+          find.descendant(of: bottomNav, matching: find.text('Profile')),
+        );
         await tester.pumpAndSettle();
         final logoutBtn = find.byKey(const Key('consumer_logout_button'));
         await tester.ensureVisible(logoutBtn);
@@ -287,7 +319,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pumpAndSettle();
 
-        await tester.enterText(find.byKey(const Key('otp_text_field')), '123456');
+        await tester.enterText(
+          find.byKey(const Key('otp_text_field')),
+          '123456',
+        );
         await tester.tap(find.byKey(const Key('verify_otp_button')));
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump(const Duration(milliseconds: 400));
@@ -295,10 +330,25 @@ void main() {
 
         expect(find.byType(RiderDashboardScreen), findsOneWidget);
         final riderNav = find.byType(BottomNavigationBar);
-        expect(find.descendant(of: riderNav, matching: find.text("Today's Route")), findsOneWidget);
-        expect(find.descendant(of: riderNav, matching: find.text('Delivery History')), findsOneWidget);
-        expect(find.descendant(of: riderNav, matching: find.text('Load Summary')), findsOneWidget);
-        expect(find.descendant(of: riderNav, matching: find.text('Profile')), findsOneWidget);
+        expect(
+          find.descendant(of: riderNav, matching: find.text("Today's Route")),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: riderNav,
+            matching: find.text('Delivery History'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: riderNav, matching: find.text('Load Summary')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: riderNav, matching: find.text('Profile')),
+          findsOneWidget,
+        );
 
         // Rider cannot access Consumer route or Subscriptions
         Get.toNamed(AppRoutes.consumerNavigation);
@@ -333,11 +383,15 @@ void main() {
         expect(find.text('My Subscriptions'), findsOneWidget);
         expect(find.text('Subscribed Product Placeholder'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('subscriptions_toggle_empty_button')));
+        await tester.tap(
+          find.byKey(const Key('subscriptions_toggle_empty_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('No Subscriptions Yet'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('subscriptions_toggle_empty_button')));
+        await tester.tap(
+          find.byKey(const Key('subscriptions_toggle_empty_button')),
+        );
         await tester.pumpAndSettle();
 
         // 2. Create Subscription flow
@@ -350,23 +404,32 @@ void main() {
         expect(find.text('Selected Weekdays'), findsOneWidget);
 
         // Select Selected Weekdays -> submit without weekdays or start date -> validation
-        final selectedWeekdaysChip = find.byKey(const Key('freq_selectedWeekdays'));
+        final selectedWeekdaysChip = find.byKey(
+          const Key('freq_selectedWeekdays'),
+        );
         await tester.ensureVisible(selectedWeekdaysChip);
         await tester.tap(selectedWeekdaysChip);
         await tester.pumpAndSettle();
 
-        final createSubmitBtn = find.byKey(const Key('create_subscription_submit_button'));
+        final createSubmitBtn = find.byKey(
+          const Key('create_subscription_submit_button'),
+        );
         await tester.ensureVisible(createSubmitBtn);
         await tester.tap(createSubmitBtn);
         await tester.pumpAndSettle();
-        expect(find.text('Please select at least one weekday.'), findsOneWidget);
+        expect(
+          find.text('Please select at least one weekday.'),
+          findsOneWidget,
+        );
         expect(find.text('Please select a start date.'), findsOneWidget);
 
         // Pick weekdays + increment quantity + valid start date -> confirmation
         await tester.ensureVisible(find.byKey(const Key('weekday_Mon')));
         await tester.tap(find.byKey(const Key('weekday_Mon')));
         await tester.tap(find.byKey(const Key('weekday_Fri')));
-        await tester.ensureVisible(find.byKey(const Key('create_sub_qty_plus')));
+        await tester.ensureVisible(
+          find.byKey(const Key('create_sub_qty_plus')),
+        );
         await tester.tap(find.byKey(const Key('create_sub_qty_plus')));
 
         final createCtrl = Get.find<ConsumerCreateSubscriptionController>();
@@ -377,18 +440,26 @@ void main() {
         await tester.tap(createSubmitBtn);
         await tester.pumpAndSettle();
         expect(find.text('Subscription Preview Ready'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('subscription_confirmation_done_button')));
+        await tester.tap(
+          find.byKey(const Key('subscription_confirmation_done_button')),
+        );
         await tester.pumpAndSettle();
 
         // 3. Subscription Details -> Change Quantity -> Skip Tomorrow -> Pause Subscription
-        await tester.tap(find.byKey(const Key('subscription_view_details_button')));
+        await tester.tap(
+          find.byKey(const Key('subscription_view_details_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerSubscriptionDetailsScreen), findsOneWidget);
         expect(find.text('Subscription Details'), findsOneWidget);
 
         // Change Quantity
-        await tester.ensureVisible(find.byKey(const Key('details_change_quantity_button')));
-        await tester.tap(find.byKey(const Key('details_change_quantity_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('details_change_quantity_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('details_change_quantity_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerChangeQuantityScreen), findsOneWidget);
 
@@ -399,34 +470,50 @@ void main() {
         final changeQtyCtrl = Get.find<ConsumerChangeQuantityController>();
         changeQtyCtrl.increment();
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byKey(const Key('confirm_quantity_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('confirm_quantity_button')),
+        );
         await tester.tap(find.byKey(const Key('confirm_quantity_button')));
         await tester.pumpAndSettle();
         expect(find.text('Quantity Change Preview Confirmed'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('subscription_confirmation_done_button')));
+        await tester.tap(
+          find.byKey(const Key('subscription_confirmation_done_button')),
+        );
         await tester.pumpAndSettle();
 
         // Skip Tomorrow (separate from Pause)
-        await tester.ensureVisible(find.byKey(const Key('details_skip_tomorrow_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('details_skip_tomorrow_button')),
+        );
         await tester.tap(find.byKey(const Key('details_skip_tomorrow_button')));
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerSkipTomorrowScreen), findsOneWidget);
         expect(find.text("Skip Tomorrow's Delivery"), findsOneWidget);
-        await tester.ensureVisible(find.byKey(const Key('confirm_skip_tomorrow_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('confirm_skip_tomorrow_button')),
+        );
         await tester.tap(find.byKey(const Key('confirm_skip_tomorrow_button')));
         await tester.pumpAndSettle();
         expect(find.text('Single-Day Skip Preview Confirmed'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('subscription_confirmation_done_button')));
+        await tester.tap(
+          find.byKey(const Key('subscription_confirmation_done_button')),
+        );
         await tester.pumpAndSettle();
 
         // Pause Subscription (Date Range + Cutoff Message + Validation)
-        await tester.ensureVisible(find.byKey(const Key('details_pause_subscription_button')));
-        await tester.tap(find.byKey(const Key('details_pause_subscription_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('details_pause_subscription_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('details_pause_subscription_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerPauseSubscriptionScreen), findsOneWidget);
         expect(find.text('Pause Subscription'), findsOneWidget);
         expect(
-          find.text('Changes made after 8:00 PM IST apply from the day after tomorrow.'),
+          find.text(
+            'Changes made after 8:00 PM IST apply from the day after tomorrow.',
+          ),
           findsOneWidget,
         );
 
@@ -438,14 +525,21 @@ void main() {
         pauseCtrl.setFromDate(fiveDaysLater);
         pauseCtrl.setToDate(tomorrow);
         await tester.pumpAndSettle();
-        expect(find.text('End date cannot be before start date.'), findsOneWidget);
+        expect(
+          find.text('End date cannot be before start date.'),
+          findsOneWidget,
+        );
 
         // Valid range
         pauseCtrl.setFromDate(tomorrow);
         pauseCtrl.setToDate(fiveDaysLater);
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byKey(const Key('confirm_pause_subscription_button')));
-        await tester.tap(find.byKey(const Key('confirm_pause_subscription_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('confirm_pause_subscription_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('confirm_pause_subscription_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Pause Range Preview Confirmed'), findsOneWidget);
       },
@@ -472,7 +566,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Home -> View Delivery Details opens DeliveryDetailsScreen
-        final homeViewDetails = find.byKey(const Key('home_view_delivery_details_button'));
+        final homeViewDetails = find.byKey(
+          const Key('home_view_delivery_details_button'),
+        );
         await tester.ensureVisible(homeViewDetails);
         await tester.tap(homeViewDetails);
         await tester.pumpAndSettle();
@@ -483,7 +579,9 @@ void main() {
 
         // Switch to 3rd bottom-navigation tab: Deliveries
         final bottomNav = find.byType(BottomNavigationBar);
-        await tester.tap(find.descendant(of: bottomNav, matching: find.text('Deliveries')));
+        await tester.tap(
+          find.descendant(of: bottomNav, matching: find.text('Deliveries')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Orders & Deliveries'), findsOneWidget);
         expect(find.text('Upcoming'), findsWidgets);
@@ -491,11 +589,19 @@ void main() {
         expect(find.text('Calendar'), findsOneWidget);
 
         // Upcoming tab -> open Delivery Details -> Add One-Time Item
-        await tester.tap(find.byKey(const Key('delivery_view_details_del_upcoming_placeholder')));
+        await tester.tap(
+          find.byKey(
+            const Key('delivery_view_details_del_upcoming_placeholder'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerDeliveryDetailsScreen), findsOneWidget);
-        await tester.ensureVisible(find.byKey(const Key('details_add_onetime_item_button')));
-        await tester.tap(find.byKey(const Key('details_add_onetime_item_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('details_add_onetime_item_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('details_add_onetime_item_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerOneTimeAddonScreen), findsOneWidget);
 
@@ -503,14 +609,20 @@ void main() {
         await tester.ensureVisible(find.byKey(const Key('addon_qty_plus')));
         await tester.tap(find.byKey(const Key('addon_qty_plus')));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byKey(const Key('addon_review_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('addon_review_button')),
+        );
         await tester.tap(find.byKey(const Key('addon_review_button')));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byKey(const Key('addon_confirm_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('addon_confirm_button')),
+        );
         await tester.tap(find.byKey(const Key('addon_confirm_button')));
         await tester.pumpAndSettle();
         expect(find.text('One-Time Add-on Preview Confirmed'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('subscription_confirmation_done_button')));
+        await tester.tap(
+          find.byKey(const Key('subscription_confirmation_done_button')),
+        );
         await tester.pumpAndSettle();
         await tester.pageBack();
         await tester.pumpAndSettle();
@@ -540,19 +652,25 @@ void main() {
         await tester.pumpAndSettle();
 
         // Delivery Instructions flow
-        await tester.tap(find.byKey(const Key('deliveries_instructions_button')));
+        await tester.tap(
+          find.byKey(const Key('deliveries_instructions_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerDeliveryInstructionsScreen), findsOneWidget);
         expect(find.text('Ring the bell'), findsOneWidget);
         expect(find.text('Leave at the door'), findsOneWidget);
         expect(find.text('Hang the bag on the gate'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('instruction_option_Leave at the door')));
+        await tester.tap(
+          find.byKey(const Key('instruction_option_Leave at the door')),
+        );
         await tester.enterText(
           find.byKey(const Key('instruction_notes_field')),
           'Near shoe rack',
         );
-        await tester.ensureVisible(find.byKey(const Key('save_instructions_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('save_instructions_button')),
+        );
         await tester.tap(find.byKey(const Key('save_instructions_button')));
         await tester.pumpAndSettle();
         expect(find.text('Instructions Preview Updated'), findsOneWidget);
@@ -580,7 +698,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Home -> Recharge Wallet opens Recharge screen directly
-        final homeRechargeBtn = find.byKey(const Key('home_recharge_wallet_button'));
+        final homeRechargeBtn = find.byKey(
+          const Key('home_recharge_wallet_button'),
+        );
         await tester.ensureVisible(homeRechargeBtn);
         await tester.tap(homeRechargeBtn);
         await tester.pumpAndSettle();
@@ -604,7 +724,9 @@ void main() {
         final amount250 = find.byKey(const Key('recharge_amount_250'));
         await tester.ensureVisible(amount250);
         await tester.tap(amount250);
-        await tester.ensureVisible(find.byKey(const Key('payment_method_card')));
+        await tester.ensureVisible(
+          find.byKey(const Key('payment_method_card')),
+        );
         await tester.tap(find.byKey(const Key('payment_method_card')));
         await tester.ensureVisible(continueBtn);
         await tester.tap(continueBtn);
@@ -615,38 +737,60 @@ void main() {
         expect(find.text('Debit/Credit Card'), findsOneWidget);
 
         // Preview Failed -> Try Again -> Preview Pending -> Review Again -> Preview Success -> Back to Wallet
-        await tester.ensureVisible(find.byKey(const Key('payment_preview_failed_button')));
-        await tester.tap(find.byKey(const Key('payment_preview_failed_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('payment_preview_failed_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('payment_preview_failed_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Payment Failed (Preview)'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('payment_result_primary_button')));
+        await tester.tap(
+          find.byKey(const Key('payment_result_primary_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Review Recharge Details'), findsOneWidget);
 
-        await tester.ensureVisible(find.byKey(const Key('payment_preview_pending_button')));
-        await tester.tap(find.byKey(const Key('payment_preview_pending_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('payment_preview_pending_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('payment_preview_pending_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Payment Pending (Preview)'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('payment_result_secondary_button')));
+        await tester.tap(
+          find.byKey(const Key('payment_result_secondary_button')),
+        );
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byKey(const Key('payment_preview_success_button')));
-        await tester.tap(find.byKey(const Key('payment_preview_success_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('payment_preview_success_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('payment_preview_success_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Payment Successful (Preview)'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('payment_result_primary_button')));
+        await tester.tap(
+          find.byKey(const Key('payment_result_primary_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerDashboardScreen), findsOneWidget);
 
         // Open Wallet tab (4th bottom-nav tab) -> verify Low Balance Warning & Actions
         final bottomNav = find.byType(BottomNavigationBar);
-        await tester.tap(find.descendant(of: bottomNav, matching: find.text('Wallet')));
+        await tester.tap(
+          find.descendant(of: bottomNav, matching: find.text('Wallet')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('My Wallet'), findsWidgets);
         expect(
-          find.textContaining('Your wallet balance may not cover your upcoming deliveries'),
+          find.textContaining(
+            'Your wallet balance may not cover your upcoming deliveries',
+          ),
           findsOneWidget,
         );
 
@@ -662,14 +806,18 @@ void main() {
         expect(find.text('Manual credit'), findsOneWidget);
         expect(find.text('Manual debit'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('wallet_txn_row_txn_offer_credit')));
+        await tester.tap(
+          find.byKey(const Key('wallet_txn_row_txn_offer_credit')),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerTransactionDetailsScreen), findsOneWidget);
         expect(find.text('Transaction Details'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('transactions_toggle_empty_button')));
+        await tester.tap(
+          find.byKey(const Key('transactions_toggle_empty_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('No Transactions Yet'), findsOneWidget);
         await tester.pageBack();
@@ -722,7 +870,9 @@ void main() {
         expect(find.text('Example offer'), findsWidgets);
 
         // Open Offer Details & verify Savings Preview + Server Eligibility Notice
-        final offerDetailsBtn = find.byKey(const Key('offer_details_offer_recharge_bonus'));
+        final offerDetailsBtn = find.byKey(
+          const Key('offer_details_offer_recharge_bonus'),
+        );
         await tester.ensureVisible(offerDetailsBtn);
         await tester.tap(offerDetailsBtn);
         await tester.pumpAndSettle();
@@ -731,10 +881,7 @@ void main() {
         expect(find.text('Savings Preview (Before Payment)'), findsOneWidget);
         expect(find.text('₹2,000 (Example recharge)'), findsOneWidget);
         expect(find.text('+ ₹100 (Example bonus credit)'), findsOneWidget);
-        expect(
-          find.textContaining('confirmed by the server'),
-          findsWidgets,
-        );
+        expect(find.textContaining('confirmed by the server'), findsWidgets);
 
         // Back navigation to Offers Listing
         await tester.pageBack();
@@ -791,7 +938,9 @@ void main() {
         await tester.pumpAndSettle();
 
         final bottomNav = find.byType(BottomNavigationBar);
-        await tester.tap(find.descendant(of: bottomNav, matching: find.text('Profile')));
+        await tester.tap(
+          find.descendant(of: bottomNav, matching: find.text('Profile')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Worli Consumer'), findsOneWidget);
         expect(find.text('+91 9876543210'), findsOneWidget);
@@ -800,7 +949,10 @@ void main() {
         await tester.tap(find.byKey(const Key('profile_edit_button')));
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerEditProfileScreen), findsOneWidget);
-        await tester.enterText(find.byKey(const Key('edit_profile_name_field')), '');
+        await tester.enterText(
+          find.byKey(const Key('edit_profile_name_field')),
+          '',
+        );
         await tester.tap(find.byKey(const Key('edit_profile_save_button')));
         await tester.pumpAndSettle();
         expect(find.text('Please enter your name.'), findsOneWidget);
@@ -811,39 +963,65 @@ void main() {
         await tester.tap(find.byKey(const Key('edit_profile_save_button')));
         await tester.pumpAndSettle();
         expect(find.text('Profile Preview Updated'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('subscription_confirmation_done_button')));
+        await tester.tap(
+          find.byKey(const Key('subscription_confirmation_done_button')),
+        );
         await tester.pumpAndSettle();
 
         // 2. Delivery Address + validation + save
         await tester.tap(find.byKey(const Key('profile_edit_address_button')));
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerDeliveryAddressScreen), findsOneWidget);
-        await tester.ensureVisible(find.byKey(const Key('address_save_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('address_save_button')),
+        );
         await tester.tap(find.byKey(const Key('address_save_button')));
         await tester.pumpAndSettle();
         expect(find.text('Please enter house or flat number.'), findsOneWidget);
 
-        await tester.enterText(find.byKey(const Key('address_house_field')), '402 B');
-        await tester.enterText(find.byKey(const Key('address_street_field')), 'Worli Sea Face');
-        await tester.enterText(find.byKey(const Key('address_city_field')), 'Mumbai');
-        await tester.enterText(find.byKey(const Key('address_pin_field')), '400018');
-        await tester.ensureVisible(find.byKey(const Key('address_save_button')));
+        await tester.enterText(
+          find.byKey(const Key('address_house_field')),
+          '402 B',
+        );
+        await tester.enterText(
+          find.byKey(const Key('address_street_field')),
+          'Worli Sea Face',
+        );
+        await tester.enterText(
+          find.byKey(const Key('address_city_field')),
+          'Mumbai',
+        );
+        await tester.enterText(
+          find.byKey(const Key('address_pin_field')),
+          '400018',
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('address_save_button')),
+        );
         await tester.tap(find.byKey(const Key('address_save_button')));
         await tester.pumpAndSettle();
         expect(find.text('Address Preview Saved'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('subscription_confirmation_done_button')));
+        await tester.tap(
+          find.byKey(const Key('subscription_confirmation_done_button')),
+        );
         await tester.pumpAndSettle();
 
         // 3. Delivery Instructions (reused from Module 4)
-        await tester.ensureVisible(find.byKey(const Key('profile_delivery_instructions')));
-        await tester.tap(find.byKey(const Key('profile_delivery_instructions')));
+        await tester.ensureVisible(
+          find.byKey(const Key('profile_delivery_instructions')),
+        );
+        await tester.tap(
+          find.byKey(const Key('profile_delivery_instructions')),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerDeliveryInstructionsScreen), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
 
         // 4. Empty Glass Bottle Return
-        await tester.ensureVisible(find.byKey(const Key('profile_bottle_return')));
+        await tester.ensureVisible(
+          find.byKey(const Key('profile_bottle_return')),
+        );
         await tester.tap(find.byKey(const Key('profile_bottle_return')));
         await tester.pumpAndSettle();
         expect(find.byType(ConsumerBottleReturnScreen), findsOneWidget);
@@ -853,10 +1031,15 @@ void main() {
         await tester.pumpAndSettle();
 
         // 5. Notification Preferences
-        await tester.ensureVisible(find.byKey(const Key('profile_notification_prefs')));
+        await tester.ensureVisible(
+          find.byKey(const Key('profile_notification_prefs')),
+        );
         await tester.tap(find.byKey(const Key('profile_notification_prefs')));
         await tester.pumpAndSettle();
-        expect(find.byType(ConsumerNotificationPreferencesScreen), findsOneWidget);
+        expect(
+          find.byType(ConsumerNotificationPreferencesScreen),
+          findsOneWidget,
+        );
         expect(find.text('Delivery updates'), findsOneWidget);
         expect(find.text('Wallet updates'), findsOneWidget);
         expect(find.text('Offers and rewards'), findsOneWidget);
@@ -874,28 +1057,46 @@ void main() {
         expect(find.text('Leaked product'), findsOneWidget);
         expect(find.text('Missed delivery'), findsOneWidget);
 
-        await tester.ensureVisible(find.byKey(const Key('complaint_submit_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('complaint_submit_button')),
+        );
         await tester.tap(find.byKey(const Key('complaint_submit_button')));
         await tester.pumpAndSettle();
-        expect(find.text('Please describe the issue before submitting.'), findsOneWidget);
+        expect(
+          find.text('Please describe the issue before submitting.'),
+          findsOneWidget,
+        );
 
-        final missedCat = find.byKey(const Key('complaint_cat_Missed delivery'));
+        final missedCat = find.byKey(
+          const Key('complaint_cat_Missed delivery'),
+        );
         await tester.ensureVisible(missedCat);
         await tester.tap(missedCat);
         await tester.enterText(
           find.byKey(const Key('complaint_description_field')),
           'No bottle delivered today.',
         );
-        await tester.ensureVisible(find.byKey(const Key('complaint_attach_photo_button')));
-        await tester.tap(find.byKey(const Key('complaint_attach_photo_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('complaint_attach_photo_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('complaint_attach_photo_button')),
+        );
         await tester.pumpAndSettle();
-        expect(find.text('Photo attachment placeholder selected'), findsOneWidget);
+        expect(
+          find.text('Photo attachment placeholder selected'),
+          findsOneWidget,
+        );
 
-        await tester.ensureVisible(find.byKey(const Key('complaint_submit_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('complaint_submit_button')),
+        );
         await tester.tap(find.byKey(const Key('complaint_submit_button')));
         await tester.pumpAndSettle();
         expect(find.text('Complaint Preview Submitted'), findsOneWidget);
-        await tester.tap(find.byKey(const Key('subscription_confirmation_done_button')));
+        await tester.tap(
+          find.byKey(const Key('subscription_confirmation_done_button')),
+        );
         await tester.pumpAndSettle();
 
         await tester.ensureVisible(find.byKey(const Key('support_faq_0')));
@@ -914,7 +1115,9 @@ void main() {
         expect(find.text('Privacy Policy'), findsOneWidget);
         expect(find.text('Terms and Conditions'), findsOneWidget);
 
-        await tester.ensureVisible(find.byKey(const Key('about_logout_button')));
+        await tester.ensureVisible(
+          find.byKey(const Key('about_logout_button')),
+        );
         await tester.tap(find.byKey(const Key('about_logout_button')));
         await tester.pumpAndSettle();
         expect(session.isAuthenticated, isFalse);
@@ -946,7 +1149,10 @@ void main() {
         expect(find.byType(RiderDashboardScreen), findsOneWidget);
         expect(find.text('Today\'s Route'), findsWidgets);
         expect(find.text('Date Placeholder'), findsWidgets);
-        expect(find.text('Route Progress Summary (Placeholder)'), findsOneWidget);
+        expect(
+          find.text('Route Progress Summary (Placeholder)'),
+          findsOneWidget,
+        );
         expect(find.text('Total Assigned'), findsOneWidget);
         expect(find.text('Delivered'), findsWidgets);
         expect(find.text('Pending'), findsWidgets);
@@ -1127,7 +1333,10 @@ void main() {
           find.byKey(const Key('delivery_history_back_to_dashboard')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Route Progress Summary (Placeholder)'), findsOneWidget);
+        expect(
+          find.text('Route Progress Summary (Placeholder)'),
+          findsOneWidget,
+        );
       },
     );
   });
@@ -1155,10 +1364,7 @@ void main() {
         // Open Load Summary tab from Rider Dashboard.
         final bottomNav = find.byType(BottomNavigationBar);
         await tester.tap(
-          find.descendant(
-            of: bottomNav,
-            matching: find.text('Load Summary'),
-          ),
+          find.descendant(of: bottomNav, matching: find.text('Load Summary')),
         );
         await tester.pumpAndSettle();
 
@@ -1167,10 +1373,7 @@ void main() {
 
         // Title, heading, delivery date, and overall load overview cards.
         expect(
-          find.descendant(
-            of: loadScreen,
-            matching: find.text('Load Summary'),
-          ),
+          find.descendant(of: loadScreen, matching: find.text('Load Summary')),
           findsOneWidget,
         );
         expect(find.text("Today's Required Stock"), findsOneWidget);
@@ -1198,8 +1401,9 @@ void main() {
           findsOneWidget,
         );
 
-        final buffaloCheckbox =
-            find.byKey(const Key('load_checkbox_load_buffalo_milk'));
+        final buffaloCheckbox = find.byKey(
+          const Key('load_checkbox_load_buffalo_milk'),
+        );
         await tester.ensureVisible(buffaloCheckbox);
         await tester.tap(buffaloCheckbox);
         await tester.pumpAndSettle();
@@ -1239,7 +1443,10 @@ void main() {
           find.byKey(const Key('load_summary_back_to_dashboard')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Route Progress Summary (Placeholder)'), findsOneWidget);
+        expect(
+          find.text('Route Progress Summary (Placeholder)'),
+          findsOneWidget,
+        );
       },
     );
   });
@@ -1333,13 +1540,17 @@ void main() {
         }
 
         // Loading and missing-profile placeholder states.
-        final loadingChip = find.byKey(const Key('rider_profile_state_loading'));
+        final loadingChip = find.byKey(
+          const Key('rider_profile_state_loading'),
+        );
         await tester.ensureVisible(loadingChip);
         await tester.tap(loadingChip);
         await tester.pump();
         expect(find.text('Profile loading placeholder'), findsOneWidget);
 
-        final missingChip = find.byKey(const Key('rider_profile_state_missing'));
+        final missingChip = find.byKey(
+          const Key('rider_profile_state_missing'),
+        );
         await tester.ensureVisible(missingChip);
         await tester.tap(missingChip);
         await tester.pump();
@@ -1356,7 +1567,10 @@ void main() {
           find.byKey(const Key('rider_profile_back_to_dashboard')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Route Progress Summary (Placeholder)'), findsOneWidget);
+        expect(
+          find.text('Route Progress Summary (Placeholder)'),
+          findsOneWidget,
+        );
 
         await tester.tap(
           find.descendant(of: bottomNav, matching: find.text('Profile')),
@@ -1442,15 +1656,18 @@ void main() {
         expect(find.text('5 units'), findsOneWidget);
 
         // Missing-info preview renders sensible placeholders.
-        final missingMode =
-            find.byKey(const Key('stop_details_mode_missingInfo'));
+        final missingMode = find.byKey(
+          const Key('stop_details_mode_missingInfo'),
+        );
         await tester.ensureVisible(missingMode);
         await tester.tap(missingMode);
         await tester.pumpAndSettle();
         expect(find.text('No special instructions'), findsOneWidget);
         expect(find.text('No additional notes'), findsOneWidget);
 
-        final completeMode = find.byKey(const Key('stop_details_mode_complete'));
+        final completeMode = find.byKey(
+          const Key('stop_details_mode_complete'),
+        );
         await tester.ensureVisible(completeMode);
         await tester.tap(completeMode);
         await tester.pumpAndSettle();
@@ -1482,15 +1699,17 @@ void main() {
         await tester.pumpAndSettle();
 
         // Delivery Actions entry point -> Module 6 placeholder -> Back to Stop Details.
-        final actionsBtn =
-            find.byKey(const Key('stop_details_delivery_actions_button'));
+        final actionsBtn = find.byKey(
+          const Key('stop_details_delivery_actions_button'),
+        );
         await tester.ensureVisible(actionsBtn);
         await tester.tap(actionsBtn);
         await tester.pumpAndSettle();
         expect(find.byType(RiderDeliveryActionsScreen), findsOneWidget);
         expect(find.text('Mark as Delivered'), findsOneWidget);
-        final returnStopBtn =
-            find.byKey(const Key('delivery_actions_return_stop_button'));
+        final returnStopBtn = find.byKey(
+          const Key('delivery_actions_return_stop_button'),
+        );
         await tester.ensureVisible(returnStopBtn);
         await tester.tap(returnStopBtn);
         await tester.pumpAndSettle();
@@ -1502,7 +1721,10 @@ void main() {
         await tester.tap(backBtn);
         await tester.pumpAndSettle();
         expect(find.byType(RiderDashboardScreen), findsOneWidget);
-        expect(find.text('Route Progress Summary (Placeholder)'), findsOneWidget);
+        expect(
+          find.text('Route Progress Summary (Placeholder)'),
+          findsOneWidget,
+        );
       },
     );
   });
@@ -1532,8 +1754,9 @@ void main() {
         await tester.tap(find.text('View Details').first);
         await tester.pumpAndSettle();
 
-        final entryBtn =
-            find.byKey(const Key('stop_details_delivery_actions_button'));
+        final entryBtn = find.byKey(
+          const Key('stop_details_delivery_actions_button'),
+        );
         await tester.ensureVisible(entryBtn);
         await tester.tap(entryBtn);
         await tester.pumpAndSettle();
@@ -1552,8 +1775,9 @@ void main() {
         expect(find.text('Pending'), findsOneWidget);
 
         // 1. Not Delivered flow: mandatory reason selection before confirming.
-        final markNotDeliveredBtn =
-            find.byKey(const Key('delivery_actions_mark_not_delivered_button'));
+        final markNotDeliveredBtn = find.byKey(
+          const Key('delivery_actions_mark_not_delivered_button'),
+        );
         await tester.ensureVisible(markNotDeliveredBtn);
         await tester.tap(markNotDeliveredBtn);
         await tester.pumpAndSettle();
@@ -1569,7 +1793,9 @@ void main() {
         expect(find.text('Select Not Delivered Reason'), findsOneWidget);
 
         // Select a reason and confirm.
-        await tester.tap(find.byKey(const Key('not_delivered_reason_gateLocked')));
+        await tester.tap(
+          find.byKey(const Key('not_delivered_reason_gateLocked')),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('not_delivered_confirm_button')));
         await tester.pumpAndSettle();
@@ -1580,21 +1806,26 @@ void main() {
         expect(find.text('Not delivered'), findsOneWidget);
 
         // 2. Delivered flow: confirmation dialog -> Cancel keeps state, Confirm marks Delivered.
-        final markDeliveredBtn =
-            find.byKey(const Key('delivery_actions_mark_delivered_button'));
+        final markDeliveredBtn = find.byKey(
+          const Key('delivery_actions_mark_delivered_button'),
+        );
         await tester.ensureVisible(markDeliveredBtn);
         await tester.tap(markDeliveredBtn);
         await tester.pumpAndSettle();
         expect(find.text('Confirm Delivery'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('confirm_delivered_cancel_button')));
+        await tester.tap(
+          find.byKey(const Key('confirm_delivered_cancel_button')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Delivery marked as Not Delivered'), findsOneWidget);
 
         await tester.ensureVisible(markDeliveredBtn);
         await tester.tap(markDeliveredBtn);
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('confirm_delivered_confirm_button')));
+        await tester.tap(
+          find.byKey(const Key('confirm_delivered_confirm_button')),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text('Delivery marked as Delivered'), findsOneWidget);
@@ -1605,8 +1836,9 @@ void main() {
         expect(find.text('Delivered'), findsOneWidget);
 
         // 3. 7:00 AM delivery lockout demonstration state.
-        final lockoutChip =
-            find.byKey(const Key('delivery_action_mode_lockout7Am'));
+        final lockoutChip = find.byKey(
+          const Key('delivery_action_mode_lockout7Am'),
+        );
         await tester.ensureVisible(lockoutChip);
         await tester.tap(lockoutChip);
         await tester.pumpAndSettle();
@@ -1626,8 +1858,9 @@ void main() {
         expect(find.text('Confirm Delivery'), findsNothing);
 
         // Return to Stop Details cleanly.
-        final returnStopBtn =
-            find.byKey(const Key('delivery_actions_return_stop_button'));
+        final returnStopBtn = find.byKey(
+          const Key('delivery_actions_return_stop_button'),
+        );
         await tester.ensureVisible(returnStopBtn);
         await tester.tap(returnStopBtn);
         await tester.pumpAndSettle();
@@ -1661,14 +1894,16 @@ void main() {
         await tester.tap(find.text('View Details').first);
         await tester.pumpAndSettle();
 
-        final stopActionsBtn =
-            find.byKey(const Key('stop_details_delivery_actions_button'));
+        final stopActionsBtn = find.byKey(
+          const Key('stop_details_delivery_actions_button'),
+        );
         await tester.ensureVisible(stopActionsBtn);
         await tester.tap(stopActionsBtn);
         await tester.pumpAndSettle();
 
-        final proofEntryBtn =
-            find.byKey(const Key('delivery_actions_proof_button'));
+        final proofEntryBtn = find.byKey(
+          const Key('delivery_actions_proof_button'),
+        );
         await tester.ensureVisible(proofEntryBtn);
         await tester.tap(proofEntryBtn);
         await tester.pumpAndSettle();
@@ -1714,8 +1949,9 @@ void main() {
         expect(find.text('Gallery Image Placeholder'), findsWidgets);
 
         // Timestamp + GPS Proof: Capture Location shows dummy coordinates & confirmation.
-        final captureBtn =
-            find.byKey(const Key('proof_capture_location_button'));
+        final captureBtn = find.byKey(
+          const Key('proof_capture_location_button'),
+        );
         await tester.ensureVisible(captureBtn);
         await tester.tap(captureBtn);
         await tester.pumpAndSettle();
@@ -1804,10 +2040,7 @@ void main() {
           find.text('Last successful sync: 08 Dec 2026, 06:18 AM'),
           findsOneWidget,
         );
-        expect(
-          find.text('Single-Sync & Duplicate Prevention'),
-          findsOneWidget,
-        );
+        expect(find.text('Single-Sync & Duplicate Prevention'), findsOneWidget);
         expect(find.text('4 unique entries'), findsOneWidget);
         expect(find.text('Stop #1 • LOC-ACT-1001'), findsOneWidget);
         expect(find.text('Stop #2 • LOC-ACT-1002'), findsOneWidget);
@@ -1815,15 +2048,17 @@ void main() {
         expect(find.text('Stop #4 • LOC-ACT-1004'), findsOneWidget);
 
         // Expand/collapse item details & View Action Details sheet.
-        final expandBtn =
-            find.byKey(const Key('sync_item_expand_LOC-ACT-1001'));
+        final expandBtn = find.byKey(
+          const Key('sync_item_expand_LOC-ACT-1001'),
+        );
         await tester.ensureVisible(expandBtn);
         await tester.tap(expandBtn);
         await tester.pumpAndSettle();
         expect(find.text('Linked Delivery Stop: Stop #1'), findsOneWidget);
 
-        final detailsBtn =
-            find.byKey(const Key('sync_item_view_details_LOC-ACT-1003'));
+        final detailsBtn = find.byKey(
+          const Key('sync_item_view_details_LOC-ACT-1003'),
+        );
         await tester.ensureVisible(detailsBtn);
         await tester.tap(detailsBtn);
         await tester.pumpAndSettle();
@@ -1880,36 +2115,39 @@ void main() {
   });
 
   group('Rider Stop Details: Open in Maps navigation fix', () {
-    test('prefers Google Maps directions URI and falls back to device map URI', () async {
-      final attemptedUris = <Uri>[];
-      final androidService = RiderMapLauncherService(
-        platformOverride: TargetPlatform.android,
-        canLaunch: (uri) async {
-          attemptedUris.add(uri);
-          // Reject Google Maps native + HTTPS URLs to verify device geo: fallback.
-          return uri.scheme == 'geo';
-        },
-        launch: (uri, mode) async {
-          expect(mode, LaunchMode.externalApplication);
-          return true;
-        },
-      );
+    test(
+      'prefers Google Maps directions URI and falls back to device map URI',
+      () async {
+        final attemptedUris = <Uri>[];
+        final androidService = RiderMapLauncherService(
+          platformOverride: TargetPlatform.android,
+          canLaunch: (uri) async {
+            attemptedUris.add(uri);
+            // Reject Google Maps native + HTTPS URLs to verify device geo: fallback.
+            return uri.scheme == 'geo';
+          },
+          launch: (uri, mode) async {
+            expect(mode, LaunchMode.externalApplication);
+            return true;
+          },
+        );
 
-      final result = await androidService.openDirections(
-        address: 'Building A, Flat 102, Worli Sea Face',
-        latitude: 19.0169,
-        longitude: 72.8156,
-      );
+        final result = await androidService.openDirections(
+          address: 'Building A, Flat 102, Worli Sea Face',
+          latitude: 19.0169,
+          longitude: 72.8156,
+        );
 
-      expect(result.launched, isTrue);
-      expect(attemptedUris.length, 3);
-      expect(attemptedUris[0].scheme, 'google.navigation');
-      expect(attemptedUris[0].toString(), contains('19.016900%2C72.815600'));
-      expect(attemptedUris[1].host, 'www.google.com');
-      expect(attemptedUris[1].path, '/maps/dir/');
-      expect(attemptedUris[2].scheme, 'geo');
-      expect(attemptedUris[2].toString(), contains('19.016900,72.815600'));
-    });
+        expect(result.launched, isTrue);
+        expect(attemptedUris.length, 3);
+        expect(attemptedUris[0].scheme, 'google.navigation');
+        expect(attemptedUris[0].toString(), contains('19.016900%2C72.815600'));
+        expect(attemptedUris[1].host, 'www.google.com');
+        expect(attemptedUris[1].path, '/maps/dir/');
+        expect(attemptedUris[2].scheme, 'geo');
+        expect(attemptedUris[2].toString(), contains('19.016900,72.815600'));
+      },
+    );
 
     testWidgets(
       'launches distinct external destinations for two different stops and handles unavailable map error + copy address',
@@ -1972,8 +2210,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Rohan Deshmukh'), findsOneWidget);
-        final openMapsBtn =
-            find.byKey(const Key('stop_details_open_maps_button'));
+        final openMapsBtn = find.byKey(
+          const Key('stop_details_open_maps_button'),
+        );
         await tester.ensureVisible(openMapsBtn);
         await tester.tap(openMapsBtn);
         await tester.pumpAndSettle();
@@ -2033,11 +2272,15 @@ void main() {
 
         expect(find.text('Unable to Open Maps'), findsOneWidget);
         expect(
-          find.textContaining('Unable to open a map application on this device.'),
+          find.textContaining(
+            'Unable to open a map application on this device.',
+          ),
           findsOneWidget,
         );
 
-        await tester.tap(find.byKey(const Key('map_error_copy_address_button')));
+        await tester.tap(
+          find.byKey(const Key('map_error_copy_address_button')),
+        );
         await tester.pumpAndSettle();
         expect(
           copiedClipboardText,

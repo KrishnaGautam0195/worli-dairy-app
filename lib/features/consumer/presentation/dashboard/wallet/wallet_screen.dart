@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../../../../core/base_view/base_view.dart';
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/utils/font_sizes.dart';
 import '../../../../../core/utils/text_styles.dart';
+import '../../../../../core/widgets/app_button.dart';
 import '../../../../../core/widgets/base_text.dart';
+import '../../../models/consumer_models.dart';
 import '../../widgets/consumer_dashboard_widgets.dart';
-import '../../widgets/wallet_ui_widgets.dart';
 import 'wallet_controller.dart';
 
 class ConsumerWalletScreen extends BaseView<ConsumerWalletController> {
@@ -21,28 +23,47 @@ class ConsumerWalletScreen extends BaseView<ConsumerWalletController> {
       children: [
         _buildHeader(),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildBalanceCard(),
-                    const SizedBox(height: 14),
-                    LowBalanceWarningBanner(
-                      onRechargeTap: controller.openRechargeWallet,
+          child: Obx(() {
+            if (controller.isLoading.value &&
+                controller.overview.value.transactions.isEmpty &&
+                controller.errorMessage.value == null) {
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              );
+            }
+
+            if (controller.errorMessage.value != null &&
+                controller.overview.value.transactions.isEmpty) {
+              return _buildErrorState(controller.errorMessage.value!);
+            }
+
+            final overview = controller.overview.value;
+            return RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: controller.loadWallet,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildBalanceCard(overview),
+                        const SizedBox(height: 14),
+                        _buildPhaseNoticeBanner(),
+                        const SizedBox(height: 16),
+                        _buildActionsRow(),
+                        const SizedBox(height: 18),
+                        _buildRecentTransactionsSection(overview.transactions),
+                      ],
                     ),
-                    const SizedBox(height: 18),
-                    _buildWalletActionsSection(),
-                    const SizedBox(height: 16),
-                    _buildWalletInfoCard(),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          }),
         ),
       ],
     );
@@ -76,7 +97,7 @@ class ConsumerWalletScreen extends BaseView<ConsumerWalletController> {
                   const SizedBox(height: 4),
                   BaseText(
                     value:
-                        'Manage your prepaid dairy balance, recharges, and statement lines.',
+                        'Actual prepaid balance and historical wallet ledger.',
                     showTranslation: false,
                     style: regularTextStyle(
                       fontSize: fontSize13,
@@ -92,7 +113,7 @@ class ConsumerWalletScreen extends BaseView<ConsumerWalletController> {
     );
   }
 
-  Widget _buildBalanceCard() {
+  Widget _buildBalanceCard(WalletOverview overview) {
     return ConsumerDashboardCard(
       backgroundColor: AppColors.primary,
       borderColor: AppColors.primary,
@@ -128,7 +149,7 @@ class ConsumerWalletScreen extends BaseView<ConsumerWalletController> {
           ),
           const SizedBox(height: 10),
           BaseText(
-            value: '₹—',
+            value: InrFormatter.formatPaise(overview.balancePaise),
             showTranslation: false,
             style: extraBoldTextStyle(
               fontSize: fontSize32,
@@ -137,35 +158,43 @@ class ConsumerWalletScreen extends BaseView<ConsumerWalletController> {
           ),
           const SizedBox(height: 4),
           BaseText(
-            value: 'Dynamic wallet balance placeholder',
+            value: 'Separate from pending order amounts due. New orders do not debit wallet balance.',
             showTranslation: false,
             style: regularTextStyle(
               fontSize: fontSize12,
-              color: AppColors.surface.withValues(alpha: 0.8),
+              color: AppColors.surface.withValues(alpha: 0.85),
             ),
           ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              key: const Key('wallet_recharge_button'),
-              onPressed: controller.openRechargeWallet,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.textPrimary,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.add_card_rounded, size: 18),
-              label: BaseText(
-                value: 'Recharge Wallet',
-                showTranslation: false,
-                style: semiBoldTextStyle(
-                  fontSize: fontSize14,
-                  color: AppColors.textPrimary,
-                ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPhaseNoticeBanner() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.info.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.info.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 18,
+            color: AppColors.info,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: BaseText(
+              value: 'Online wallet recharge and online payment are not enabled in this phase.',
+              showTranslation: false,
+              style: mediumTextStyle(
+                fontSize: fontSize12,
+                color: AppColors.textPrimary,
+                height: 1.4,
               ),
             ),
           ),
@@ -174,197 +203,177 @@ class ConsumerWalletScreen extends BaseView<ConsumerWalletController> {
     );
   }
 
-  Widget _buildWalletActionsSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildActionsRow() {
+    return Row(
       children: [
-        BaseText(
-          value: 'Wallet Actions',
-          showTranslation: false,
-          style: boldTextStyle(
-            fontSize: fontSize16,
-            color: AppColors.textPrimary,
+        Expanded(
+          child: SizedBox(
+            height: 44,
+            child: OutlinedButton.icon(
+              key: const Key('wallet_history_button'),
+              onPressed: controller.openTransactionHistory,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.primary,
+                side: const BorderSide(color: AppColors.primary),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              label: const Text('History'),
+            ),
           ),
         ),
-        const SizedBox(height: 10),
-        _WalletActionTile(
-          key: const Key('wallet_action_recharge'),
-          icon: Icons.add_card_rounded,
-          title: 'Recharge Wallet',
-          subtitle: 'Choose amount and UPI or Card preview',
-          onTap: controller.openRechargeWallet,
-        ),
-        const SizedBox(height: 10),
-        _WalletActionTile(
-          key: const Key('wallet_action_history'),
-          icon: Icons.receipt_long_outlined,
-          title: 'Transaction History',
-          subtitle: 'View deductions, recharges, and credits',
-          onTap: controller.openTransactionHistory,
-        ),
-        const SizedBox(height: 10),
-        _WalletActionTile(
-          key: const Key('wallet_action_statement'),
-          icon: Icons.summarize_outlined,
-          title: 'Monthly Statement',
-          subtitle: 'View monthly credits, debits, and closing summary',
-          badgeText: 'Optional',
-          onTap: controller.openMonthlyStatement,
+        const SizedBox(width: 10),
+        Expanded(
+          child: SizedBox(
+            height: 44,
+            child: OutlinedButton.icon(
+              key: const Key('wallet_statement_button'),
+              onPressed: controller.openMonthlyStatement,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.textPrimary,
+                side: const BorderSide(color: AppColors.border),
+                backgroundColor: AppColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.calendar_month_outlined, size: 18),
+              label: const Text('Statement'),
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildWalletInfoCard() {
+  Widget _buildRecentTransactionsSection(List<WalletTransactionRecord> txs) {
     return ConsumerDashboardCard(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            height: 40,
-            width: 40,
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: const Icon(
-              Icons.info_outline_rounded,
-              size: 20,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                BaseText(
-                  value: 'How Your Prepaid Wallet Works',
+          Row(
+            children: [
+              Expanded(
+                child: BaseText(
+                  value: 'Recent Wallet Transactions',
                   showTranslation: false,
-                  style: semiBoldTextStyle(
-                    fontSize: fontSize14,
+                  style: boldTextStyle(
+                    fontSize: fontSize15,
                     color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 4),
-                BaseText(
-                  value:
-                      'Your prepaid wallet is used for subscription delivery deductions and applicable offer or manual credits.',
-                  showTranslation: false,
-                  style: regularTextStyle(
-                    fontSize: fontSize13,
-                    color: AppColors.textSecondary,
-                    height: 1.4,
+              ),
+              if (txs.isNotEmpty)
+                TextButton(
+                  onPressed: controller.openTransactionHistory,
+                  child: const Text('See All'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (txs.isEmpty)
+            BaseText(
+              value: 'No wallet transactions recorded yet.',
+              showTranslation: false,
+              style: regularTextStyle(
+                fontSize: fontSize13,
+                color: AppColors.textSecondary,
+              ),
+            )
+          else
+            ...txs.take(5).map((tx) {
+              final color = tx.isCredit
+                  ? AppColors.walletCredit
+                  : AppColors.walletDebit;
+              final sign = tx.isCredit ? '+' : '-';
+              return InkWell(
+                onTap: () => controller.openTransactionDetails(tx),
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            BaseText(
+                              value: tx.displayType,
+                              showTranslation: false,
+                              style: semiBoldTextStyle(
+                                fontSize: fontSize14,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            BaseText(
+                              value:
+                                  '${tx.reason} • ${IstTimeUtils.formatDisplayDateTime(tx.createdAt)}',
+                              showTranslation: false,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: regularTextStyle(
+                                fontSize: fontSize12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      BaseText(
+                        value:
+                            '$sign${InrFormatter.formatPaise(tx.amountPaise.abs())}',
+                        showTranslation: false,
+                        style: boldTextStyle(
+                          fontSize: fontSize14,
+                          color: color,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-          ),
+              );
+            }),
         ],
       ),
     );
   }
-}
 
-class _WalletActionTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String? badgeText;
-  final VoidCallback onTap;
-
-  const _WalletActionTile({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.badgeText,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
+  Widget _buildErrorState(String msg) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: ConsumerDashboardCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                height: 44,
-                width: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.28),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, size: 22, color: AppColors.primary),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: BaseText(
-                            value: title,
-                            showTranslation: false,
-                            style: semiBoldTextStyle(
-                              fontSize: fontSize15,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        if (badgeText != null) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.background,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: BaseText(
-                              value: badgeText!,
-                              showTranslation: false,
-                              style: mediumTextStyle(
-                                fontSize: fontSize10,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    BaseText(
-                      value: subtitle,
-                      showTranslation: false,
-                      style: regularTextStyle(
-                        fontSize: fontSize12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textSecondary,
+                Icons.cloud_off_rounded,
+                size: 36,
+                color: AppColors.error,
+              ),
+              const SizedBox(height: 10),
+              BaseText(
+                value: msg,
+                showTranslation: false,
+                textAlign: TextAlign.center,
+                style: regularTextStyle(
+                  fontSize: fontSize13,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              AppButton(
+                text: 'Retry',
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                borderRadius: 12,
+                backgroundColor: AppColors.primary,
+                textColor: AppColors.surface,
+                onPressed: controller.loadWallet,
               ),
             ],
           ),

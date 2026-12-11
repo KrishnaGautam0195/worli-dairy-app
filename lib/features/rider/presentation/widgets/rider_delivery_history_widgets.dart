@@ -4,12 +4,25 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
+import '../../../../core/widgets/app_shimmer.dart';
 import '../../../../core/widgets/base_text.dart';
 import '../../models/rider_delivery_history_item.dart';
+import '../../models/rider_models.dart';
 
-/// Compact summary card at the top of Delivery History using static placeholders.
+/// Compact summary card at the top of Delivery History computed from backend records.
 class RiderHistorySummaryCard extends StatelessWidget {
-  const RiderHistorySummaryCard({super.key});
+  const RiderHistorySummaryCard({
+    super.key,
+    required this.totalCount,
+    required this.deliveredCount,
+    required this.notDeliveredCount,
+    required this.periodLabel,
+  });
+
+  final int totalCount;
+  final int deliveredCount;
+  final int notDeliveredCount;
+  final String periodLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +65,7 @@ class RiderHistorySummaryCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: BaseText(
-                  value: 'Static Summary',
+                  value: periodLabel,
                   showTranslation: false,
                   style: boldTextStyle(
                     fontSize: fontSize11,
@@ -63,27 +76,27 @@ class RiderHistorySummaryCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          const Row(
+          Row(
             children: [
               Expanded(
                 child: _HistorySummaryStatTile(
                   label: 'Total deliveries',
-                  value: '12',
+                  value: '$totalCount',
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: _HistorySummaryStatTile(
                   label: 'Delivered',
-                  value: '9',
+                  value: '$deliveredCount',
                   valueColor: AppColors.accent,
                 ),
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: _HistorySummaryStatTile(
                   label: 'Not delivered',
-                  value: '3',
+                  value: '$notDeliveredCount',
                 ),
               ),
             ],
@@ -112,13 +125,20 @@ class _HistorySummaryStatTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppColors.surface.withValues(alpha: 0.16),
-        ),
+        border: Border.all(color: AppColors.surface.withValues(alpha: 0.16)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          BaseText(
+            value: value,
+            showTranslation: false,
+            style: boldTextStyle(
+              fontSize: fontSize20,
+              color: valueColor ?? AppColors.surface,
+            ),
+          ),
+          const SizedBox(height: 2),
           BaseText(
             value: label,
             showTranslation: false,
@@ -129,22 +149,13 @@ class _HistorySummaryStatTile extends StatelessWidget {
               color: AppColors.surface.withValues(alpha: 0.88),
             ),
           ),
-          const SizedBox(height: 4),
-          BaseText(
-            value: value,
-            showTranslation: false,
-            style: boldTextStyle(
-              fontSize: fontSize20,
-              color: valueColor ?? AppColors.surface,
-            ),
-          ),
         ],
       ),
     );
   }
 }
 
-/// Interactive visual date filter pills for Delivery History.
+/// Date filter chips (`Today`, `Yesterday`, `Last 7 days`, `Custom date range`).
 class RiderHistoryFilterRow extends StatelessWidget {
   const RiderHistoryFilterRow({
     super.key,
@@ -238,32 +249,36 @@ class RiderHistoryFilterRow extends StatelessWidget {
 }
 
 /// High-contrast status pill for Delivered and Not Delivered history records.
-class RiderHistoryStatusBadge extends StatelessWidget {
-  const RiderHistoryStatusBadge({super.key, required this.status});
+class RiderHistoryOutcomeBadge extends StatelessWidget {
+  const RiderHistoryOutcomeBadge({super.key, required this.outcome});
 
-  final RiderHistoryStatus status;
+  final RiderDeliveryOutcome outcome;
 
   @override
   Widget build(BuildContext context) {
+    final color = outcome == RiderDeliveryOutcome.delivered
+        ? AppColors.delivered
+        : AppColors.notDelivered;
+    final icon = outcome == RiderDeliveryOutcome.delivered
+        ? Icons.check_circle_rounded
+        : Icons.cancel_rounded;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: status.color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: status.color.withValues(alpha: 0.35)),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(status.icon, size: 14, color: status.color),
+          Icon(icon, size: 14, color: color),
           const SizedBox(width: 5),
           BaseText(
-            value: status.label,
+            value: outcome.label,
             showTranslation: false,
-            style: boldTextStyle(
-              fontSize: fontSize12,
-              color: status.color,
-            ),
+            style: boldTextStyle(fontSize: fontSize12, color: color),
           ),
         ],
       ),
@@ -271,7 +286,7 @@ class RiderHistoryStatusBadge extends StatelessWidget {
   }
 }
 
-/// Clean card for a single Delivery History record.
+/// Clean card for a single Delivery History record backed by `delivery_records`.
 class RiderDeliveryHistoryCard extends StatelessWidget {
   const RiderDeliveryHistoryCard({
     super.key,
@@ -279,7 +294,7 @@ class RiderDeliveryHistoryCard extends StatelessWidget {
     required this.onTap,
   });
 
-  final RiderDeliveryHistoryItem record;
+  final RiderHistoryEntry record;
   final VoidCallback onTap;
 
   @override
@@ -305,7 +320,9 @@ class RiderDeliveryHistoryCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: BaseText(
-                      value: '${record.deliveryDate} • ${record.deliveryTime}',
+                      value: RiderIstTimeUtils.formatIstDateTime(
+                        record.recordedAt,
+                      ),
                       showTranslation: false,
                       style: semiBoldTextStyle(
                         fontSize: fontSize12,
@@ -314,7 +331,7 @@ class RiderDeliveryHistoryCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  RiderHistoryStatusBadge(status: record.status),
+                  RiderHistoryOutcomeBadge(outcome: record.outcome),
                 ],
               ),
               const SizedBox(height: 10),
@@ -341,7 +358,7 @@ class RiderDeliveryHistoryCard extends StatelessWidget {
                   const SizedBox(width: 5),
                   Expanded(
                     child: BaseText(
-                      value: record.address,
+                      value: record.addressSummary,
                       showTranslation: false,
                       style: regularTextStyle(
                         fontSize: fontSize13,
@@ -364,42 +381,80 @@ class RiderDeliveryHistoryCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.border),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: record.products
-                      .map(
-                        (item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: BaseText(
-                                  value: item.productName,
-                                  showTranslation: false,
-                                  style: mediumTextStyle(
-                                    fontSize: fontSize13,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              BaseText(
-                                value: item.quantityUnit,
-                                showTranslation: false,
-                                style: boldTextStyle(
-                                  fontSize: fontSize13,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: BaseText(
+                        value: record.productName,
+                        showTranslation: false,
+                        style: mediumTextStyle(
+                          fontSize: fontSize13,
+                          color: AppColors.textPrimary,
                         ),
-                      )
-                      .toList(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    BaseText(
+                      value: record.quantityUnitLabel,
+                      showTranslation: false,
+                      style: boldTextStyle(
+                        fontSize: fontSize13,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (record.status == RiderHistoryStatus.notDelivered &&
-                  record.notDeliveredReason != null) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: BaseText(
+                      value: record.proofSummary,
+                      showTranslation: false,
+                      style: semiBoldTextStyle(
+                        fontSize: fontSize11,
+                        color: record.hasProof
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                  if (record.reconciliationStatus != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.info.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: BaseText(
+                        value: 'Offline Sync: ${record.reconciliationStatus}',
+                        showTranslation: false,
+                        style: semiBoldTextStyle(
+                          fontSize: fontSize11,
+                          color: AppColors.info,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (record.outcome == RiderDeliveryOutcome.notDelivered &&
+                  record.failureReason != null &&
+                  record.failureReason!.trim().isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
@@ -424,7 +479,8 @@ class RiderDeliveryHistoryCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: BaseText(
-                          value: 'Reason: ${record.notDeliveredReason}',
+                          value:
+                              'Reason: ${RiderFailureReason.formatForDisplay(record.failureReason)}',
                           showTranslation: false,
                           style: semiBoldTextStyle(
                             fontSize: fontSize13,
@@ -450,8 +506,8 @@ class RiderDeliveryHistoryCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
+                    Icons.arrow_forward_ios_rounded,
+                    size: 13,
                     color: AppColors.primary,
                   ),
                 ],
@@ -464,7 +520,7 @@ class RiderDeliveryHistoryCard extends StatelessWidget {
   }
 }
 
-/// Presentation-only bottom sheet displaying full details for a tapped history record.
+/// Bottom sheet displaying detailed delivery record info.
 class RiderDeliveryRecordDetailsSheet extends StatelessWidget {
   const RiderDeliveryRecordDetailsSheet({
     super.key,
@@ -472,37 +528,25 @@ class RiderDeliveryRecordDetailsSheet extends StatelessWidget {
     required this.onClose,
   });
 
-  final RiderDeliveryHistoryItem record;
+  final RiderHistoryEntry record;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.85,
-        ),
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.85,
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
@@ -515,123 +559,68 @@ class RiderDeliveryRecordDetailsSheet extends StatelessWidget {
                       ),
                     ),
                   ),
-                  RiderHistoryStatusBadge(status: record.status),
+                  RiderHistoryOutcomeBadge(outcome: record.outcome),
                 ],
               ),
               const SizedBox(height: 12),
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _DetailInfoBlock(
-                        label: 'Customer Details',
-                        primaryValue: record.customerName,
-                        secondaryValue: record.customerPhone,
+                      _HistoryDetailRow(
+                        label: 'Customer',
+                        value: record.customerName,
                       ),
-                      const SizedBox(height: 10),
-                      _DetailInfoBlock(
-                        label: 'Delivery Date & Time',
-                        primaryValue:
-                            '${record.deliveryDate} at ${record.deliveryTime}',
+                      const SizedBox(height: 8),
+                      _HistoryDetailRow(
+                        label: 'Recorded At (IST)',
+                        value: RiderIstTimeUtils.formatIstDateTime(
+                          record.recordedAt,
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                      _DetailInfoBlock(
+                      const SizedBox(height: 8),
+                      _HistoryDetailRow(
                         label: 'Delivery Address',
-                        primaryValue: record.address,
+                        value: record.addressSummary,
                       ),
-                      const SizedBox(height: 12),
-                      BaseText(
-                        value: 'Product & Quantity Breakdown',
-                        showTranslation: false,
-                        style: boldTextStyle(
-                          fontSize: fontSize13,
-                          color: AppColors.textSecondary,
-                        ),
+                      const SizedBox(height: 8),
+                      _HistoryDetailRow(
+                        label: 'Product & Quantity',
+                        value:
+                            '${record.productName} • ${record.quantityUnitLabel}',
                       ),
-                      const SizedBox(height: 6),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          children: record.products
-                              .map(
-                                (item) => Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: BaseText(
-                                          value: item.productName,
-                                          showTranslation: false,
-                                          style: semiBoldTextStyle(
-                                            fontSize: fontSize14,
-                                            color: AppColors.textPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                      BaseText(
-                                        value: item.quantityUnit,
-                                        showTranslation: false,
-                                        style: boldTextStyle(
-                                          fontSize: fontSize14,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
+                      const SizedBox(height: 8),
+                      _HistoryDetailRow(
+                        label: 'Proof Availability',
+                        value: record.proofSummary,
                       ),
-                      if (record.status == RiderHistoryStatus.notDelivered &&
-                          record.notDeliveredReason != null) ...[
-                        const SizedBox(height: 12),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.notDelivered.withValues(
-                              alpha: 0.08,
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.notDelivered.withValues(
-                                alpha: 0.35,
-                              ),
-                            ),
+                      if (record.latitude != null &&
+                          record.longitude != null) ...[
+                        const SizedBox(height: 8),
+                        _HistoryDetailRow(
+                          label: 'Recorded GPS',
+                          value:
+                              '${record.latitude!.toStringAsFixed(5)}, ${record.longitude!.toStringAsFixed(5)}',
+                        ),
+                      ],
+                      if (record.failureReason != null &&
+                          record.failureReason!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        _HistoryDetailRow(
+                          label: 'Not Delivered Reason',
+                          value: RiderFailureReason.formatForDisplay(
+                            record.failureReason,
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              BaseText(
-                                value: 'Not-Delivered Reason',
-                                showTranslation: false,
-                                style: boldTextStyle(
-                                  fontSize: fontSize11,
-                                  color: AppColors.notDelivered,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              BaseText(
-                                value: record.notDeliveredReason!,
-                                showTranslation: false,
-                                style: boldTextStyle(
-                                  fontSize: fontSize14,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ],
-                          ),
+                          valueColor: AppColors.notDelivered,
+                        ),
+                      ],
+                      if (record.failureNote != null &&
+                          record.failureNote!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        _HistoryDetailRow(
+                          label: 'Note',
+                          value: record.failureNote!,
                         ),
                       ],
                     ],
@@ -653,16 +642,16 @@ class RiderDeliveryRecordDetailsSheet extends StatelessWidget {
   }
 }
 
-class _DetailInfoBlock extends StatelessWidget {
-  const _DetailInfoBlock({
+class _HistoryDetailRow extends StatelessWidget {
+  const _HistoryDetailRow({
     required this.label,
-    required this.primaryValue,
-    this.secondaryValue,
+    required this.value,
+    this.valueColor,
   });
 
   final String label;
-  final String primaryValue;
-  final String? secondaryValue;
+  final String value;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -680,33 +669,48 @@ class _DetailInfoBlock extends StatelessWidget {
           BaseText(
             value: label,
             showTranslation: false,
-            style: semiBoldTextStyle(
+            style: mediumTextStyle(
               fontSize: fontSize11,
               color: AppColors.textSecondary,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           BaseText(
-            value: primaryValue,
+            value: value,
             showTranslation: false,
             style: boldTextStyle(
-              fontSize: fontSize14,
-              color: AppColors.textPrimary,
+              fontSize: fontSize13,
+              color: valueColor ?? AppColors.textPrimary,
+              height: 1.35,
             ),
           ),
-          if (secondaryValue != null) ...[
-            const SizedBox(height: 2),
-            BaseText(
-              value: secondaryValue!,
-              showTranslation: false,
-              style: regularTextStyle(
-                fontSize: fontSize13,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
         ],
       ),
+    );
+  }
+}
+
+class RiderHistoryLoadingPlaceholder extends StatelessWidget {
+  const RiderHistoryLoadingPlaceholder({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const AppShimmer(height: 120, width: double.infinity, borderRadius: 18),
+        const SizedBox(height: 14),
+        ...List.generate(
+          2,
+          (_) => const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: AppShimmer(
+              height: 132,
+              width: double.infinity,
+              borderRadius: 16,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

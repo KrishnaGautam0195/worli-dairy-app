@@ -5,9 +5,7 @@ import '../../../../../core/base_view/base_view.dart';
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/utils/font_sizes.dart';
 import '../../../../../core/utils/text_styles.dart';
-import '../../../../../core/widgets/app_button.dart';
 import '../../../../../core/widgets/base_text.dart';
-import '../../../models/rider_profile_presentation_data.dart';
 import '../../widgets/rider_profile_widgets.dart';
 import '../../widgets/rider_route_widgets.dart';
 import 'profile_controller.dart';
@@ -41,6 +39,14 @@ class RiderProfileScreen extends BaseView<RiderProfileController> {
           color: AppColors.textPrimary,
         ),
       ),
+      actions: [
+        IconButton(
+          key: const Key('rider_profile_refresh_button'),
+          tooltip: 'Refresh Profile',
+          onPressed: controller.refreshProfile,
+          icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+        ),
+      ],
     );
   }
 
@@ -49,140 +55,88 @@ class RiderProfileScreen extends BaseView<RiderProfileController> {
     return SafeArea(
       top: false,
       child: Obx(() {
-        final activeState = controller.viewState.value;
-        final profile = controller.profile.value;
+        final isLoading = controller.isLoading;
+        final error = controller.errorMessage;
+        final profile = controller.profile;
 
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _ProfileStateSelector(
-                    activeState: activeState,
-                    onSelected: controller.setViewState,
-                  ),
-                  const SizedBox(height: 14),
-                  _buildStateBody(activeState, profile),
-                ],
+        return RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: controller.refreshProfile,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (isLoading && profile == null)
+                      const RiderProfileLoadingPlaceholder()
+                    else if (error != null && profile == null)
+                      RiderErrorStateCard(
+                        title: 'Unable to Load Profile',
+                        message: error,
+                        onRetry: controller.refreshProfile,
+                      )
+                    else if (profile == null)
+                      const RiderRouteMessageStateCard(
+                        icon: Icons.person_off_outlined,
+                        title: 'Rider profile unavailable',
+                        description: 'No verified Rider profile record was found for this account.',
+                        badgeText: 'Missing Backend Profile',
+                      )
+                    else ...[
+                      RiderProfileHeaderCard(profile: profile),
+                      const SizedBox(height: 14),
+                      RiderPersonalInfoCard(
+                        profile: profile,
+                        settings: controller.settings,
+                      ),
+                      const SizedBox(height: 14),
+                      RiderSettingsCard(
+                        onNotificationPreferences:
+                            controller.openNotificationPreferencesSheet,
+                        onOpenPendingSync: controller.openPendingSync,
+                        onHelpAndSupport: controller.openHelpAndSupportDialog,
+                        onAboutWorliDairy: controller.openAboutWorliDairyDialog,
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      height: 50,
+                      child: OutlinedButton.icon(
+                        key: const Key('rider_logout_button'),
+                        onPressed: controller.promptLogoutConfirmation,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: AppColors.surface,
+                          foregroundColor: AppColors.error,
+                          side: BorderSide(
+                            color: AppColors.error.withValues(alpha: 0.45),
+                            width: 1.2,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: const Icon(Icons.logout_rounded, size: 19),
+                        label: BaseText(
+                          value: 'Logout',
+                          showTranslation: false,
+                          style: boldTextStyle(
+                            fontSize: fontSize15,
+                            color: AppColors.error,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         );
       }),
-    );
-  }
-
-  Widget _buildStateBody(
-    RiderProfileViewState activeState,
-    RiderProfilePresentationData profile,
-  ) {
-    switch (activeState) {
-      case RiderProfileViewState.loading:
-        return const RiderProfileLoadingPlaceholder();
-      case RiderProfileViewState.missing:
-        return Column(
-          children: [
-            const RiderRouteMessageStateCard(
-              icon: Icons.person_off_outlined,
-              title: 'Profile details unavailable',
-              description:
-                  'Rider profile information is currently unavailable in this preview.',
-              badgeText: 'Missing Profile Placeholder',
-            ),
-            const SizedBox(height: 14),
-            AppButton(
-              text: 'Show Sample Profile',
-              height: 46,
-              borderRadius: 12,
-              onPressed: () =>
-                  controller.setViewState(RiderProfileViewState.loaded),
-            ),
-          ],
-        );
-      case RiderProfileViewState.loaded:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            RiderProfileHeaderCard(profile: profile),
-            const SizedBox(height: 14),
-            RiderPersonalInfoCard(
-              profile: profile,
-              onEditProfile: controller.openEditProfileSheet,
-            ),
-            const SizedBox(height: 14),
-            RiderSettingsCard(
-              onNotificationPreferences:
-                  controller.openNotificationPreferencesSheet,
-              onHelpAndSupport: controller.openHelpAndSupportDialog,
-              onAboutWorliDairy: controller.openAboutWorliDairyDialog,
-              onPrivacyPolicy: controller.openPrivacyPolicyDialog,
-              onTermsAndConditions: controller.openTermsAndConditionsDialog,
-            ),
-            const SizedBox(height: 18),
-            AppButton(
-              key: const Key('rider_logout_button'),
-              text: 'Logout',
-              width: double.infinity,
-              height: 48,
-              borderRadius: 12,
-              backgroundColor: AppColors.error,
-              textColor: AppColors.surface,
-              leadingIcon: const Icon(
-                Icons.logout_rounded,
-                size: 18,
-                color: AppColors.surface,
-              ),
-              onPressed: controller.promptLogoutConfirmation,
-            ),
-          ],
-        );
-    }
-  }
-}
-
-class _ProfileStateSelector extends StatelessWidget {
-  const _ProfileStateSelector({
-    required this.activeState,
-    required this.onSelected,
-  });
-
-  final RiderProfileViewState activeState;
-  final ValueChanged<RiderProfileViewState> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: RiderProfileViewState.values.map((state) {
-        final isSelected = state == activeState;
-        return InkWell(
-          key: Key('rider_profile_state_${state.name}'),
-          onTap: () => onSelected(state),
-          borderRadius: BorderRadius.circular(999),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: isSelected ? AppColors.primary : AppColors.surface,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: isSelected ? AppColors.primary : AppColors.border,
-              ),
-            ),
-            child: BaseText(
-              value: state.label,
-              showTranslation: false,
-              style: semiBoldTextStyle(
-                fontSize: fontSize12,
-                color: isSelected ? AppColors.surface : AppColors.textPrimary,
-              ),
-            ),
-          ),
-        );
-      }).toList(),
     );
   }
 }

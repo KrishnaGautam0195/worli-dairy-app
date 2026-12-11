@@ -2,12 +2,24 @@ import 'package:get/get.dart';
 
 import '../../../core/services/shared_pref_service.dart';
 
+/// Integration boundary contract for Admin authentication.
+///
+/// Later modules will provide a Supabase-backed implementation authenticating
+/// provisioned admin accounts via `supabase.auth.signInWithPassword(...)` and
+/// verifying `public.profiles.role == 'admin'` and `is_active == true`.
+abstract class AdminAuthBoundary {
+  bool get isLoggedIn;
+  String get adminEmail;
+  Future<bool> login({required String email, required String password});
+  Future<void> logout();
+}
+
 /// Presentation-only mock authentication service for the Admin Web UI phase.
 ///
-/// SECURITY NOTE: This client-side mock check is strictly for static UI
-/// demonstration and must be replaced with server-verified authentication and
-/// role authorization before production deployment.
-class AdminMockAuthService extends GetxService {
+/// SECURITY NOTE: This client-side mock check is strictly temporary until the
+/// dedicated trusted Admin authentication module connects provisioned Admin
+/// Supabase accounts and verifies `public.profiles` role/active status.
+class AdminMockAuthService extends GetxService implements AdminAuthBoundary {
   static const String _prefLoggedInKey = 'admin_mock_logged_in';
   static const String _prefEmailKey = 'admin_mock_email';
 
@@ -18,7 +30,9 @@ class AdminMockAuthService extends GetxService {
   final RxString _adminEmail = demoEmail.obs;
   final RxBool _hasCompletedSplash = false.obs;
 
+  @override
   bool get isLoggedIn => _isLoggedIn.value;
+  @override
   String get adminEmail => _adminEmail.value;
   bool get hasCompletedSplash => _hasCompletedSplash.value;
 
@@ -42,10 +56,8 @@ class AdminMockAuthService extends GetxService {
   }
 
   /// Validates against static demo credentials and persists mock session state.
-  Future<bool> login({
-    required String email,
-    required String password,
-  }) async {
+  @override
+  Future<bool> login({required String email, required String password}) async {
     final normalizedEmail = email.trim().toLowerCase();
     if (normalizedEmail == demoEmail && password == demoPassword) {
       _isLoggedIn.value = true;
@@ -57,6 +69,7 @@ class AdminMockAuthService extends GetxService {
     return false;
   }
 
+  @override
   Future<void> logout() async {
     _hasCompletedSplash.value = true;
     _isLoggedIn.value = false;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../../../../core/base_view/base_view.dart';
 import '../../../../../core/constants/app_colors.dart';
@@ -7,6 +8,7 @@ import '../../../../../core/utils/text_styles.dart';
 import '../../../../../core/widgets/app_button.dart';
 import '../../../../../core/widgets/base_text.dart';
 import '../../../../../gen/assets.gen.dart';
+import '../../../models/consumer_models.dart';
 import '../../widgets/consumer_dashboard_widgets.dart';
 import 'home_controller.dart';
 
@@ -22,32 +24,95 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
       children: [
         _buildHeader(),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildTodaysDeliveryCard(),
-                    const SizedBox(height: 16),
-                    _buildMySubscriptionCard(),
-                    const SizedBox(height: 16),
-                    _buildWalletCard(),
-                    const SizedBox(height: 16),
-                    _buildDeliveryStreakCard(),
-                    const SizedBox(height: 20),
-                    _buildOffersAndRewardsSection(),
-                    const SizedBox(height: 20),
-                    _buildQuickActionsSection(),
-                  ],
+          child: Obx(() {
+            if (controller.isLoading.value &&
+                controller.activeSubscriptions.isEmpty &&
+                controller.upcomingOrder.value == null &&
+                controller.defaultAddress.value == null &&
+                controller.availableOffers.isEmpty) {
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              );
+            }
+
+            return RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: controller.loadDashboardData,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (controller.errorMessage.value != null) ...[
+                          _buildErrorBanner(controller.errorMessage.value!),
+                          const SizedBox(height: 14),
+                        ],
+                        _buildUpcomingDeliveryCard(),
+                        const SizedBox(height: 16),
+                        _buildMySubscriptionCard(),
+                        const SizedBox(height: 16),
+                        _buildWalletCard(),
+                        const SizedBox(height: 16),
+                        _buildDeliveryStreakCard(),
+                        const SizedBox(height: 20),
+                        _buildOffersAndRewardsSection(),
+                        const SizedBox(height: 20),
+                        _buildQuickActionsSection(),
+                      ],
+                    ),
+                  ),
                 ),
+              ),
+            );
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildErrorBanner(String message) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 18,
+            color: AppColors.error,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: BaseText(
+              value: message,
+              showTranslation: false,
+              style: mediumTextStyle(
+                fontSize: fontSize12,
+                color: AppColors.error,
               ),
             ),
           ),
-        ),
-      ],
+          TextButton(
+            onPressed: controller.loadDashboardData,
+            child: BaseText(
+              value: 'Retry',
+              showTranslation: false,
+              style: semiBoldTextStyle(
+                fontSize: fontSize12,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -102,7 +167,7 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
                           ),
                         ),
                         BaseText(
-                          value: 'Good morning',
+                          value: controller.greetingLine,
                           showTranslation: false,
                           style: regularTextStyle(
                             fontSize: fontSize13,
@@ -157,16 +222,22 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: BaseText(
-                          value: 'Delivery address placeholder',
-                          showTranslation: false,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: mediumTextStyle(
-                            fontSize: fontSize12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
+                        child: Obx(() {
+                          final addr = controller.defaultAddress.value;
+                          final label = addr != null
+                              ? '${addr.recipientName} • ${addr.formattedSingleLine}'
+                              : 'Add a delivery address';
+                          return BaseText(
+                            value: label,
+                            showTranslation: false,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: mediumTextStyle(
+                              fontSize: fontSize12,
+                              color: AppColors.textSecondary,
+                            ),
+                          );
+                        }),
                       ),
                       const Icon(
                         Icons.keyboard_arrow_down_rounded,
@@ -184,7 +255,8 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
     );
   }
 
-  Widget _buildTodaysDeliveryCard() {
+  Widget _buildUpcomingDeliveryCard() {
+    final order = controller.upcomingOrder.value;
     return ConsumerDashboardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -196,7 +268,7 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
             runSpacing: 8,
             children: [
               BaseText(
-                value: "Today's Delivery",
+                value: 'Upcoming Delivery',
                 showTranslation: false,
                 style: boldTextStyle(
                   fontSize: fontSize17,
@@ -223,7 +295,7 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
                     ),
                     const SizedBox(width: 5),
                     BaseText(
-                      value: '5:00 AM – 7:00 AM',
+                      value: '5:00 AM – 7:00 AM IST',
                       showTranslation: false,
                       style: semiBoldTextStyle(
                         fontSize: fontSize12,
@@ -236,97 +308,120 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
             ],
           ),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  height: 32,
-                  width: 32,
-                  decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.local_shipping_outlined,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
+          if (order == null)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: BaseText(
+                value: 'No upcoming delivery order is scheduled right now.',
+                showTranslation: false,
+                style: regularTextStyle(
+                  fontSize: fontSize13,
+                  color: AppColors.textSecondary,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: BaseText(
-                    value: 'Delivery status placeholder',
-                    showTranslation: false,
-                    style: mediumTextStyle(
-                      fontSize: fontSize13,
-                      color: AppColors.textSecondary,
+              ),
+            )
+          else ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    height: 32,
+                    width: 32,
+                    decoration: BoxDecoration(
+                      color: order.fulfillmentStatus.color.withValues(
+                        alpha: 0.15,
+                      ),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      order.fulfillmentStatus.icon,
+                      size: 18,
+                      color: order.fulfillmentStatus.color,
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  height: 44,
-                  width: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.local_drink_outlined,
-                    size: 22,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      BaseText(
-                        value: 'Product name placeholder',
-                        showTranslation: false,
-                        style: semiBoldTextStyle(
-                          fontSize: fontSize14,
-                          color: AppColors.textPrimary,
-                        ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: BaseText(
+                      value:
+                          '${order.fulfillmentStatus.label} for ${IstTimeUtils.formatDisplayDate(order.deliveryDate)} • ${order.paymentStatus.label}',
+                      showTranslation: false,
+                      style: mediumTextStyle(
+                        fontSize: fontSize13,
+                        color: AppColors.textPrimary,
                       ),
-                      const SizedBox(height: 3),
-                      BaseText(
-                        value: 'Quantity: —  •  Unit: —',
-                        showTranslation: false,
-                        style: regularTextStyle(
-                          fontSize: fontSize12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    height: 44,
+                    width: 44,
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.local_drink_outlined,
+                      size: 22,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        BaseText(
+                          value: order.productName,
+                          showTranslation: false,
+                          style: semiBoldTextStyle(
+                            fontSize: fontSize14,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        BaseText(
+                          value:
+                              'Qty: ${order.quantity} ${order.productUnit}  •  Amount: ${InrFormatter.formatPaise(order.totalAmountPaise)}',
+                          showTranslation: false,
+                          style: regularTextStyle(
+                            fontSize: fontSize12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           AppButton(
             key: const Key('home_view_delivery_details_button'),
-            text: 'View Delivery Details',
+            text: order != null ? 'View Delivery Details' : 'View Orders',
             width: double.infinity,
             height: 44,
             borderRadius: 12,
@@ -345,6 +440,9 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
   }
 
   Widget _buildMySubscriptionCard() {
+    final activeSubs = controller.activeSubscriptions;
+    final primarySub = activeSubs.isNotEmpty ? activeSubs.first : null;
+
     return ConsumerDashboardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -367,7 +465,7 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
               const SizedBox(width: 12),
               Expanded(
                 child: BaseText(
-                  value: 'My Subscription',
+                  value: 'My Subscriptions (${activeSubs.length} active)',
                   showTranslation: false,
                   style: boldTextStyle(
                     fontSize: fontSize17,
@@ -385,28 +483,38 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: AppColors.border),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                BaseText(
-                  value: 'Subscribed product details placeholder',
-                  showTranslation: false,
-                  style: semiBoldTextStyle(
-                    fontSize: fontSize14,
-                    color: AppColors.textPrimary,
+            child: primarySub == null
+                ? BaseText(
+                    value: 'No active subscriptions yet. Subscribe to fresh milk and dairy essentials.',
+                    showTranslation: false,
+                    style: regularTextStyle(
+                      fontSize: fontSize13,
+                      color: AppColors.textSecondary,
+                    ),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      BaseText(
+                        value: primarySub.productName,
+                        showTranslation: false,
+                        style: semiBoldTextStyle(
+                          fontSize: fontSize14,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      BaseText(
+                        value:
+                            'Qty: ${primarySub.quantity} ${primarySub.productUnit}  •  ${primarySub.frequency.label}',
+                        showTranslation: false,
+                        style: regularTextStyle(
+                          fontSize: fontSize13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 4),
-                BaseText(
-                  value: 'Quantity: —  •  Frequency: —',
-                  showTranslation: false,
-                  style: regularTextStyle(
-                    fontSize: fontSize13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -424,7 +532,7 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
               ),
               icon: const Icon(Icons.tune_rounded, size: 18),
               label: BaseText(
-                value: 'Manage Subscription',
+                value: 'Manage Subscriptions',
                 showTranslation: false,
                 style: semiBoldTextStyle(
                   fontSize: fontSize14,
@@ -439,6 +547,7 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
   }
 
   Widget _buildWalletCard() {
+    final wallet = controller.walletOverview.value;
     return ConsumerDashboardCard(
       backgroundColor: AppColors.primary,
       borderColor: AppColors.primary,
@@ -474,7 +583,7 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
           ),
           const SizedBox(height: 10),
           BaseText(
-            value: '₹—',
+            value: InrFormatter.formatPaise(wallet.balancePaise),
             showTranslation: false,
             style: extraBoldTextStyle(
               fontSize: fontSize30,
@@ -483,7 +592,7 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
           ),
           const SizedBox(height: 4),
           BaseText(
-            value: 'Wallet balance placeholder',
+            value: 'Available wallet balance (online recharge is not enabled in this phase)',
             showTranslation: false,
             style: regularTextStyle(
               fontSize: fontSize12,
@@ -491,67 +600,29 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
             ),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 42,
-                  child: ElevatedButton(
-                    key: const Key('home_recharge_wallet_button'),
-                    onPressed: controller.onRechargeWalletTap,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.textPrimary,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    child: BaseText(
-                      value: 'Recharge Wallet',
-                      showTranslation: false,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: semiBoldTextStyle(
-                        fontSize: fontSize13,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
+          SizedBox(
+            height: 42,
+            child: OutlinedButton(
+              key: const Key('home_view_transactions_button'),
+              onPressed: controller.onViewTransactionsTap,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.surface,
+                side: BorderSide(
+                  color: AppColors.surface.withValues(alpha: 0.6),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SizedBox(
-                  height: 42,
-                  child: OutlinedButton(
-                    key: const Key('home_view_transactions_button'),
-                    onPressed: controller.onViewTransactionsTap,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.surface,
-                      side: BorderSide(
-                        color: AppColors.surface.withValues(alpha: 0.6),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    child: BaseText(
-                      value: 'View Transactions',
-                      showTranslation: false,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: semiBoldTextStyle(
-                        fontSize: fontSize13,
-                        color: AppColors.surface,
-                      ),
-                    ),
-                  ),
+              child: BaseText(
+                value: 'View Wallet & History',
+                showTranslation: false,
+                style: semiBoldTextStyle(
+                  fontSize: fontSize13,
+                  color: AppColors.surface,
                 ),
               ),
-            ],
+            ),
           ),
         ],
       ),
@@ -559,79 +630,95 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
   }
 
   Widget _buildDeliveryStreakCard() {
-    return ConsumerDashboardCard(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          Container(
-            height: 48,
-            width: 48,
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(14),
+    final streak = controller.streakOverview.value;
+    final streakLabel = streak.hasStreakData
+        ? '${streak.currentStreakDays} Days'
+        : 'No streak yet';
+    final subLabel = streak.milestones.isNotEmpty
+        ? '${streak.milestones.length} milestone reward(s) available from server.'
+        : 'Every delivered order updates your morning streak.';
+
+    return InkWell(
+      key: const Key('home_streak_card'),
+      onTap: controller.onDeliveryStreakTap,
+      borderRadius: BorderRadius.circular(18),
+      child: ConsumerDashboardCard(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              height: 48,
+              width: 48,
+              decoration: BoxDecoration(
+                color: AppColors.accent.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.local_fire_department_rounded,
+                size: 26,
+                color: AppColors.reward,
+              ),
             ),
-            child: const Icon(
-              Icons.local_fire_department_rounded,
-              size: 26,
-              color: AppColors.reward,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: BaseText(
-                        value: 'Your Delivery Streak',
-                        showTranslation: false,
-                        style: boldTextStyle(
-                          fontSize: fontSize15,
-                          color: AppColors.textPrimary,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: BaseText(
+                          value: 'Your Delivery Streak',
+                          showTranslation: false,
+                          style: boldTextStyle(
+                            fontSize: fontSize15,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: BaseText(
-                        value: '— Days',
-                        showTranslation: false,
-                        style: boldTextStyle(
-                          fontSize: fontSize12,
-                          color: AppColors.primary,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: BaseText(
+                          value: streakLabel,
+                          showTranslation: false,
+                          style: boldTextStyle(
+                            fontSize: fontSize12,
+                            color: AppColors.primary,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                BaseText(
-                  value: 'Every morning delivery keeps your streak going.',
-                  showTranslation: false,
-                  style: regularTextStyle(
-                    fontSize: fontSize12,
-                    color: AppColors.textSecondary,
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  BaseText(
+                    value: subLabel,
+                    showTranslation: false,
+                    style: regularTextStyle(
+                      fontSize: fontSize12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildOffersAndRewardsSection() {
+    final offers = controller.availableOffers;
+    final topOffer = offers.isNotEmpty ? offers.first : null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -667,54 +754,8 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
           ],
         ),
         const SizedBox(height: 10),
-        ConsumerDashboardCard(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                height: 46,
-                width: 46,
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.local_offer_outlined,
-                  size: 22,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    BaseText(
-                      value: 'Promotional Offers Placeholder',
-                      showTranslation: false,
-                      style: semiBoldTextStyle(
-                        fontSize: fontSize14,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    BaseText(
-                      value: 'Dairy offers and seasonal packs will appear here.',
-                      showTranslation: false,
-                      style: regularTextStyle(
-                        fontSize: fontSize12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
         InkWell(
-          key: const Key('home_rewards_entry_card'),
+          key: const Key('home_offers_card'),
           onTap: controller.onViewAllOffersTap,
           borderRadius: BorderRadius.circular(18),
           child: ConsumerDashboardCard(
@@ -725,13 +766,13 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
                   height: 46,
                   width: 46,
                   decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.25),
+                    color: AppColors.accent.withValues(alpha: 0.35),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(
-                    Icons.card_giftcard_rounded,
+                    Icons.local_offer_outlined,
                     size: 22,
-                    color: AppColors.reward,
+                    color: AppColors.primary,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -740,7 +781,7 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       BaseText(
-                        value: 'Rewards & Milestones',
+                        value: topOffer?.name ?? 'No Active Offers',
                         showTranslation: false,
                         style: semiBoldTextStyle(
                           fontSize: fontSize14,
@@ -749,7 +790,9 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
                       ),
                       const SizedBox(height: 3),
                       BaseText(
-                        value: 'Milestone progress and rewards placeholder.',
+                        value: topOffer != null
+                            ? '${topOffer.benefitSummary} • ${offers.length} offer(s) available'
+                            : 'Available dairy offers from the backend will appear here.',
                         showTranslation: false,
                         style: regularTextStyle(
                           fontSize: fontSize12,
@@ -799,7 +842,7 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
               child: ConsumerQuickActionTile(
                 key: const Key('quick_action_manage_subscription'),
                 icon: Icons.autorenew_rounded,
-                label: 'Manage Subscription',
+                label: 'Subscriptions',
                 onTap: controller.onManageSubscriptionTap,
               ),
             ),
@@ -810,19 +853,19 @@ class ConsumerHomeScreen extends BaseView<ConsumerHomeController> {
           children: [
             Expanded(
               child: ConsumerQuickActionTile(
-                key: const Key('quick_action_delivery_calendar'),
-                icon: Icons.calendar_month_outlined,
-                label: 'Delivery Calendar',
-                onTap: controller.onDeliveryCalendarTap,
+                key: const Key('quick_action_orders'),
+                icon: Icons.receipt_long_outlined,
+                label: 'My Orders',
+                onTap: controller.onViewOrdersTap,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: ConsumerQuickActionTile(
-                key: const Key('quick_action_delivery_instructions'),
-                icon: Icons.edit_note_rounded,
-                label: 'Delivery Instructions',
-                onTap: controller.onDeliveryInstructionsTap,
+                key: const Key('quick_action_one_time_addon'),
+                icon: Icons.add_shopping_cart_rounded,
+                label: 'One-Time Add-on',
+                onTap: controller.onOneTimeAddonTap,
               ),
             ),
           ],

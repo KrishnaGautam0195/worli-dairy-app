@@ -6,6 +6,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
 import '../../../../core/widgets/base_text.dart';
+import '../../models/consumer_models.dart';
 import '../widgets/consumer_dashboard_widgets.dart';
 import 'monthly_statement_controller.dart';
 
@@ -41,47 +42,30 @@ class ConsumerMonthlyStatementScreen
   @override
   Widget body(BuildContext context) {
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.accent),
-                  ),
-                  child: BaseText(
-                    value:
-                        'Optional Feature Preview — Statement totals will populate from backend records later.',
-                    showTranslation: false,
-                    style: mediumTextStyle(
-                      fontSize: fontSize12,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                ConsumerDashboardCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  child: Obx(
-                    () => Row(
+      child: Obx(() {
+        if (controller.isLoading.value &&
+            controller.overview.value.transactions.isEmpty) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          );
+        }
+
+        final txs = controller.monthTransactions;
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ConsumerDashboardCard(
+                    child: Row(
                       children: [
                         IconButton(
-                          key: const Key('statement_prev_month'),
+                          key: const Key('statement_prev_month_button'),
                           onPressed: controller.previousMonth,
-                          icon: const Icon(
-                            Icons.chevron_left_rounded,
-                            color: AppColors.textPrimary,
-                          ),
+                          icon: const Icon(Icons.chevron_left_rounded),
                         ),
                         Expanded(
                           child: BaseText(
@@ -95,86 +79,117 @@ class ConsumerMonthlyStatementScreen
                           ),
                         ),
                         IconButton(
-                          key: const Key('statement_next_month'),
+                          key: const Key('statement_next_month_button'),
                           onPressed: controller.nextMonth,
-                          icon: const Icon(
-                            Icons.chevron_right_rounded,
-                            color: AppColors.textPrimary,
+                          icon: const Icon(Icons.chevron_right_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ConsumerDashboardCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _row(
+                          'Current Wallet Balance',
+                          InrFormatter.formatPaise(
+                            controller.overview.value.balancePaise,
+                          ),
+                        ),
+                        _row(
+                          'Credits (${controller.formattedMonth})',
+                          InrFormatter.formatPaise(
+                            controller.monthlyCreditsPaise,
+                          ),
+                        ),
+                        _row(
+                          'Debits (${controller.formattedMonth})',
+                          InrFormatter.formatPaise(
+                            controller.monthlyDebitsPaise,
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                ConsumerDashboardCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      BaseText(
-                        value: 'Statement Totals Placeholder',
-                        showTranslation: false,
-                        style: boldTextStyle(
-                          fontSize: fontSize16,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _totalRow(
-                        'Total Credits',
-                        '₹—',
-                        AppColors.walletCredit,
-                      ),
-                      _totalRow(
-                        'Total Debits',
-                        '₹—',
-                        AppColors.walletDebit,
-                      ),
-                      const Divider(height: 16, color: AppColors.border),
-                      _totalRow(
-                        'Closing Balance',
-                        '₹—',
-                        AppColors.primary,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                ConsumerDashboardCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      BaseText(
-                        value: 'Transaction Summary',
-                        showTranslation: false,
-                        style: boldTextStyle(
-                          fontSize: fontSize16,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      BaseText(
+                  const SizedBox(height: 16),
+                  if (txs.isEmpty)
+                    ConsumerDashboardCard(
+                      child: BaseText(
                         value:
-                            'Monthly delivery deductions, wallet recharges, and offer credit lines for the selected month will be summarized here.',
+                            'No wallet transactions recorded for ${controller.formattedMonth}.',
                         showTranslation: false,
+                        textAlign: TextAlign.center,
                         style: regularTextStyle(
                           fontSize: fontSize13,
                           color: AppColors.textSecondary,
-                          height: 1.45,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ],
+                    )
+                  else
+                    ConsumerDashboardCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: txs.map((tx) {
+                          final sign = tx.isCredit ? '+' : '-';
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      BaseText(
+                                        value: tx.displayType,
+                                        showTranslation: false,
+                                        style: semiBoldTextStyle(
+                                          fontSize: fontSize13,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      BaseText(
+                                        value:
+                                            IstTimeUtils.formatDisplayDateTime(
+                                              tx.createdAt,
+                                            ),
+                                        showTranslation: false,
+                                        style: regularTextStyle(
+                                          fontSize: fontSize11,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                BaseText(
+                                  value:
+                                      '$sign${InrFormatter.formatPaise(tx.amountPaise.abs())}',
+                                  showTranslation: false,
+                                  style: boldTextStyle(
+                                    fontSize: fontSize13,
+                                    color: tx.isCredit
+                                        ? AppColors.walletCredit
+                                        : AppColors.walletDebit,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
 
-  Widget _totalRow(String label, String value, Color valueColor) {
+  Widget _row(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -184,7 +199,7 @@ class ConsumerMonthlyStatementScreen
               value: label,
               showTranslation: false,
               style: regularTextStyle(
-                fontSize: fontSize14,
+                fontSize: fontSize13,
                 color: AppColors.textSecondary,
               ),
             ),
@@ -193,8 +208,8 @@ class ConsumerMonthlyStatementScreen
             value: value,
             showTranslation: false,
             style: boldTextStyle(
-              fontSize: fontSize16,
-              color: valueColor,
+              fontSize: fontSize14,
+              color: AppColors.textPrimary,
             ),
           ),
         ],

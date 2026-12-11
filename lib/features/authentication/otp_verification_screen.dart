@@ -9,7 +9,8 @@ import '../../core/utils/text_styles.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/base_text.dart';
 import 'auth_controller.dart';
-import 'auth_repository.dart';
+import 'auth_models.dart';
+import 'supabase_auth_repository.dart';
 
 class OtpVerificationScreen extends BaseView<AuthController> {
   OtpVerificationScreen({super.key});
@@ -42,7 +43,10 @@ class OtpVerificationScreen extends BaseView<AuthController> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: (constraints.maxHeight - 32).clamp(0, double.infinity),
+                minHeight: (constraints.maxHeight - 32).clamp(
+                  0,
+                  double.infinity,
+                ),
               ),
               child: Center(
                 child: ConstrainedBox(
@@ -224,7 +228,8 @@ class OtpVerificationScreen extends BaseView<AuthController> {
               final text = value.text;
               return Obx(() {
                 final hasError = controller.otpError.value.isNotEmpty;
-                final hasSuccess = controller.otpSuccessMessage.value.isNotEmpty;
+                final hasSuccess =
+                    controller.otpSuccessMessage.value.isNotEmpty;
                 return Row(
                   children: List.generate(6, (index) {
                     final char = index < text.length ? text[index] : '';
@@ -232,10 +237,10 @@ class OtpVerificationScreen extends BaseView<AuthController> {
                     final borderColor = hasError
                         ? AppColors.inputError
                         : hasSuccess
-                            ? AppColors.inputValid
-                            : (isCurrent || char.isNotEmpty)
-                                ? AppColors.inputFocused
-                                : AppColors.inputBorder;
+                        ? AppColors.inputValid
+                        : (isCurrent || char.isNotEmpty)
+                        ? AppColors.inputFocused
+                        : AppColors.inputBorder;
                     return Expanded(
                       child: Container(
                         height: 52,
@@ -321,6 +326,12 @@ class OtpVerificationScreen extends BaseView<AuthController> {
   }
 
   Widget _buildTestingHint() {
+    final isSandboxConsumer =
+        SupabaseAuthRepository.defaultUseConsumerSandboxEdgeFunction &&
+        controller.selectedRole == UserRole.consumer;
+    final hintText = isSandboxConsumer
+        ? 'Sandbox Demo Hint: Allowlisted Consumer demo numbers accept OTP ${AuthController.demoSandboxOtp}.'
+        : 'Enter the 6-digit OTP sent to your registered mobile number (or configured Supabase test OTP).';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -339,8 +350,7 @@ class OtpVerificationScreen extends BaseView<AuthController> {
           const SizedBox(width: 10),
           Expanded(
             child: BaseText(
-              value:
-                  'Development Hint: Enter mock OTP ${MockAuthRepository.mockOtp} to verify your number.',
+              value: hintText,
               showTranslation: false,
               style: mediumTextStyle(
                 fontSize: fontSize13,

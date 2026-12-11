@@ -103,18 +103,36 @@ lib/
 
 ---
 
-## Mock Authentication Credentials (Static UI Only)
+## Authentication Setup (Shared Consumer & Rider Supabase Auth)
 
-### Admin Web Console
+Consumer and Rider mobile logins share the same `SupabaseAuthRepository`, `AuthSessionService`, `AuthController`, and OTP verification UI, backed by Supabase Phone OTP (`signInWithOtp` / `verifyOTP`) and verified against `public.profiles` (`id`, `role`, `is_active`).
+
+### Required Build / Run Environment Variables
+
+Pass public Supabase configuration at build/run time using `--dart-define` (never embed or commit `service_role` or secret keys):
+
+```bash
+flutter run \
+  --dart-define=SUPABASE_URL=https://dkzblqzuwvfqmdleldff.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=<your-publishable-or-anon-key>
+```
+
+> `SUPABASE_PUBLISHABLE_KEY` is also accepted as an alias for `SUPABASE_ANON_KEY`.
+
+### Backend Phone OTP Requirements
+
+- Enable **Phone** authentication (`external.phone = true`) and configure SMS provider credentials or Supabase Phone `test_otp` pairs in project `dkzblqzuwvfqmdleldff`.
+- Rider accounts must have `public.profiles.role = 'rider'` and `is_active = true` provisioned server-side (new signups default to `'consumer'` via `handle_new_user()`).
+- Optionally, for Consumer-only sandbox testing via the deployed `verify-mock-otp` Edge Function (requires server secret `DEMO_ALLOWED_PHONES` and sandbox OTP `123456`), add `--dart-define=SUPABASE_USE_MOCK_OTP_FUNCTION=true`. Rider login never uses `verify-mock-otp`.
+
+### Mock Credentials (Legacy Admin Web UI Boundary Only)
+
+#### Admin Web Console (Mock UI Phase)
 - **Email**: `admin@worlidairy.com`
 - **Password**: `Admin@123`
 - *(A "Fill Demo" button is available on `AdminLoginScreen` for quick testing.)*
 
-### Consumer & Rider Mobile Preview
-- **Phone Number**: Any valid 10-digit Indian mobile number starting with `6`, `7`, `8`, or `9` (e.g., `9876543210`).
-- **Mock OTP**: `123456`
-
-> **Important Security Notice**: Client-side mock credentials and route guards are strictly for static UI demonstration. In production, a backend server must authenticate users, issue verifiable session tokens, and enforce Admin role authorization server-side before returning protected data or accepting mutations.
+> **Important Security Notice**: Client-side mock credentials in the Admin UI are temporary for static demonstration only. Consumer and Rider authentication require genuine Supabase Auth + verified `public.profiles` rows (`role` and `is_active`), and Admin production auth will require provisioned Admin Supabase accounts in the Admin Auth module.
 
 ---
 

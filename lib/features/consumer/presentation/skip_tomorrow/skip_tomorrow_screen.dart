@@ -7,6 +7,7 @@ import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/base_text.dart';
+import '../../models/consumer_models.dart';
 import '../widgets/consumer_dashboard_widgets.dart';
 import '../widgets/subscription_ui_widgets.dart';
 import 'skip_tomorrow_controller.dart';
@@ -26,7 +27,7 @@ class ConsumerSkipTomorrowScreen
       elevation: 0,
       iconTheme: const IconThemeData(color: AppColors.textPrimary),
       title: BaseText(
-        value: "Skip Tomorrow's Delivery",
+        value: 'Skip Delivery',
         showTranslation: false,
         style: boldTextStyle(
           fontSize: fontSize18,
@@ -42,20 +43,37 @@ class ConsumerSkipTomorrowScreen
 
   @override
   Widget body(BuildContext context) {
-    final sub = controller.subscription;
-
     return SafeArea(
       child: Obx(() {
-        if (controller.isConfirmed.value) {
+        final sub = controller.subscription.value;
+        if (sub == null) {
+          return Center(
+            child: BaseText(
+              value: 'Subscription details unavailable.',
+              showTranslation: false,
+              style: regularTextStyle(
+                fontSize: fontSize14,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          );
+        }
+
+        final confirmation = controller.confirmationResult.value;
+        if (confirmation != null) {
+          final effective =
+              confirmation.effectiveDate ??
+              controller.deliveryDate.value ??
+              controller.earliestEligibleDate;
           return Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: SubscriptionConfirmationCard(
-                  title: 'Single-Day Skip Preview Confirmed',
+                  title: 'Delivery Skipped',
                   message:
-                      'One scheduled delivery for ${sub.productName} (${sub.quantityDisplay}) was marked as skipped in static UI preview. Your regular schedule remains unchanged.',
+                      'Skipped ${sub.productName} for ${IstTimeUtils.formatDisplayDate(effective)}. Other scheduled dates remain active.',
                   onDone: controller.done,
                 ),
               ),
@@ -73,97 +91,128 @@ class ConsumerSkipTomorrowScreen
                 children: [
                   ConsumerDashboardCard(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            Container(
-                              height: 46,
-                              width: 46,
-                              decoration: BoxDecoration(
-                                color: AppColors.accent.withValues(alpha: 0.28),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(
-                                Icons.event_busy_outlined,
-                                size: 24,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  BaseText(
-                                    value: 'Scheduled Delivery Date',
-                                    showTranslation: false,
-                                    style: mediumTextStyle(
-                                      fontSize: fontSize12,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  BaseText(
-                                    value: 'Tomorrow (Date placeholder)',
-                                    showTranslation: false,
-                                    style: boldTextStyle(
-                                      fontSize: fontSize16,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              BaseText(
-                                value: sub.productName,
-                                showTranslation: false,
-                                style: semiBoldTextStyle(
-                                  fontSize: fontSize14,
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              BaseText(
-                                value: '${sub.quantityDisplay} • ${sub.unit}',
-                                showTranslation: false,
-                                style: regularTextStyle(
-                                  fontSize: fontSize13,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
+                        BaseText(
+                          value: sub.productName,
+                          showTranslation: false,
+                          style: boldTextStyle(
+                            fontSize: fontSize16,
+                            color: AppColors.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 4),
                         BaseText(
                           value:
-                              'This action skips only one scheduled delivery for tomorrow. Subsequent deliveries will continue automatically on your regular schedule.',
+                              'Quantity: ${sub.quantity} ${sub.productUnit}  •  ${sub.frequency.label}',
                           showTranslation: false,
                           style: regularTextStyle(
                             fontSize: fontSize13,
                             color: AppColors.textSecondary,
-                            height: 1.45,
                           ),
                         ),
+                        const SizedBox(height: 16),
+                        BaseText(
+                          value: 'Delivery Date to Skip',
+                          showTranslation: false,
+                          style: semiBoldTextStyle(
+                            fontSize: fontSize14,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        InkWell(
+                          key: const Key('skip_date_picker_button'),
+                          onTap: () => controller.pickDeliveryDate(context),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.inputBackground,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: AppColors.inputBorder),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 18,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 10),
+                                BaseText(
+                                  value: IstTimeUtils.formatDisplayDate(
+                                    controller.deliveryDate.value ??
+                                        controller.earliestEligibleDate,
+                                  ),
+                                  showTranslation: false,
+                                  style: semiBoldTextStyle(
+                                    fontSize: fontSize14,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (controller.dateError.value.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          BaseText(
+                            value: controller.dateError.value,
+                            showTranslation: false,
+                            style: regularTextStyle(
+                              fontSize: fontSize12,
+                              color: AppColors.error,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const SubscriptionCutoffInfoBanner(),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.info.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.info.withValues(alpha: 0.28),
+                      ),
+                    ),
+                    child: BaseText(
+                      value: controller.cutoffExplanation,
+                      showTranslation: false,
+                      style: regularTextStyle(
+                        fontSize: fontSize12,
+                        color: AppColors.textPrimary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                  if (controller.submitError.value != null) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.error.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: BaseText(
+                        value: controller.submitError.value!,
+                        showTranslation: false,
+                        style: mediumTextStyle(
+                          fontSize: fontSize13,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   Row(
                     children: [
@@ -171,37 +220,26 @@ class ConsumerSkipTomorrowScreen
                         child: SizedBox(
                           height: 46,
                           child: OutlinedButton(
-                            key: const Key('cancel_skip_tomorrow_button'),
-                            onPressed: controller.cancel,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.textPrimary,
-                              side: const BorderSide(color: AppColors.border),
-                              backgroundColor: AppColors.surface,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: BaseText(
-                              value: 'Cancel',
-                              showTranslation: false,
-                              style: semiBoldTextStyle(
-                                fontSize: fontSize14,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
+                            onPressed: controller.isSubmitting.value
+                                ? null
+                                : controller.cancel,
+                            child: const Text('Cancel'),
                           ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: AppButton(
-                          key: const Key('confirm_skip_tomorrow_button'),
+                          key: const Key('skip_tomorrow_confirm_button'),
                           text: 'Confirm Skip',
                           height: 46,
                           borderRadius: 12,
                           backgroundColor: AppColors.primary,
                           textColor: AppColors.surface,
-                          onPressed: controller.confirmSkip,
+                          isLoading: controller.isSubmitting.value,
+                          onPressed: controller.isSubmitting.value
+                              ? () {}
+                              : controller.confirmSkip,
                         ),
                       ),
                     ],

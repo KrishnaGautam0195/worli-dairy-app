@@ -10,7 +10,7 @@ import '../../models/admin_dashboard_models.dart';
 import '../widgets/admin_dashboard_widgets.dart';
 import 'admin_add_product_screen.dart';
 import 'admin_edit_product_screen.dart';
-import 'data/dummy_admin_products.dart';
+import 'data/admin_product_repository.dart';
 import 'models/admin_product_model.dart';
 import 'widgets/product_card.dart';
 import 'widgets/product_details_dialog.dart';
@@ -20,7 +20,9 @@ import 'widgets/product_table.dart';
 
 /// Admin Product Management screen supporting search, filters, sorting, and CRUD in local UI state.
 class AdminProductsScreen extends StatefulWidget {
-  const AdminProductsScreen({super.key});
+  const AdminProductsScreen({super.key, this.repository});
+
+  final AdminProductRepository? repository;
 
   @override
   State<AdminProductsScreen> createState() => _AdminProductsScreenState();
@@ -29,8 +31,10 @@ class AdminProductsScreen extends StatefulWidget {
 class _AdminProductsScreenState extends State<AdminProductsScreen> {
   final TextEditingController _searchController = TextEditingController();
 
-  late final List<AdminProductModel> _products = List<AdminProductModel>.from(
-    DummyAdminProducts.initialProducts,
+  late final AdminProductRepository _repository =
+      widget.repository ?? LocalAdminProductRepository();
+  late List<AdminProductModel> _products = List<AdminProductModel>.from(
+    _repository.loadProducts(),
   );
 
   String _searchQuery = '';
@@ -166,8 +170,9 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
     );
 
     if (!mounted || created == null) return;
+    _repository.addProduct(created);
     setState(() {
-      _products.insert(0, created);
+      _products = List<AdminProductModel>.from(_repository.loadProducts());
     });
     _showFeedbackMessage('${created.name} added to product list.');
   }
@@ -189,8 +194,9 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
       return;
     }
 
+    _repository.updateProduct(updated);
     setState(() {
-      _products[index] = updated;
+      _products = List<AdminProductModel>.from(_repository.loadProducts());
     });
     _showFeedbackMessage('${updated.name} updated successfully.');
   }
@@ -265,11 +271,9 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
     final index = _products.indexWhere((item) => item.id == product.id);
     if (index == -1) return;
 
+    _repository.setProductActive(productId: product.id, isActive: willActivate);
     setState(() {
-      _products[index] = _products[index].copyWith(
-        isActive: willActivate,
-        lastUpdated: 'Just now',
-      );
+      _products = List<AdminProductModel>.from(_repository.loadProducts());
     });
     _showFeedbackMessage(
       '${product.name} marked as ${willActivate ? 'Active' : 'Inactive'}.',

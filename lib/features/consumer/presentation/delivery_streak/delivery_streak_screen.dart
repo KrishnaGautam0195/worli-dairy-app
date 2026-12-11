@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../../../core/base_view/base_view.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/font_sizes.dart';
 import '../../../../core/utils/text_styles.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/base_text.dart';
-import '../../models/offer_reward_presentation_item.dart';
+import '../../models/consumer_models.dart';
 import '../widgets/consumer_dashboard_widgets.dart';
 import 'delivery_streak_controller.dart';
 
@@ -41,28 +43,88 @@ class ConsumerDeliveryStreakScreen
   @override
   Widget body(BuildContext context) {
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildStreakSummaryCard(),
-                const SizedBox(height: 14),
-                _buildVacationPauseInfoCard(),
-                const SizedBox(height: 20),
-                _buildMilestonesSection(),
-              ],
+      child: Obx(() {
+        if (controller.isLoading.value &&
+            !controller.overview.value.hasStreakData &&
+            controller.overview.value.milestones.isEmpty &&
+            controller.errorMessage.value == null) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          );
+        }
+
+        if (controller.errorMessage.value != null) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: ConsumerDashboardCard(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_rounded,
+                      size: 36,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(height: 10),
+                    BaseText(
+                      value: controller.errorMessage.value!,
+                      showTranslation: false,
+                      textAlign: TextAlign.center,
+                      style: regularTextStyle(
+                        fontSize: fontSize13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    AppButton(
+                      text: 'Retry',
+                      height: 42,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      borderRadius: 12,
+                      backgroundColor: AppColors.primary,
+                      textColor: AppColors.surface,
+                      onPressed: controller.loadStreak,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        final streak = controller.overview.value;
+        return RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: controller.loadStreak,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildStreakSummaryCard(streak),
+                    const SizedBox(height: 14),
+                    _buildVacationPauseCard(streak),
+                    const SizedBox(height: 20),
+                    _buildMilestonesSection(streak),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
 
-  Widget _buildStreakSummaryCard() {
+  Widget _buildStreakSummaryCard(DeliveryStreakOverview streak) {
+    final streakDisplay = streak.hasStreakData
+        ? '${streak.currentStreakDays} Days'
+        : 'No streak recorded';
     return ConsumerDashboardCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -88,7 +150,7 @@ class ConsumerDeliveryStreakScreen
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     BaseText(
-                      value: 'Current Streak',
+                      value: 'Current Delivery Streak',
                       showTranslation: false,
                       style: mediumTextStyle(
                         fontSize: fontSize12,
@@ -97,107 +159,75 @@ class ConsumerDeliveryStreakScreen
                     ),
                     const SizedBox(height: 2),
                     BaseText(
-                      value: '— Days',
+                      value: streakDisplay,
                       showTranslation: false,
                       style: extraBoldTextStyle(
-                        fontSize: fontSize24,
+                        fontSize: fontSize22,
                         color: AppColors.primary,
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: BaseText(
-                  value: 'Placeholder',
-                  showTranslation: false,
-                  style: mediumTextStyle(
-                    fontSize: fontSize11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 14),
-          BaseText(
-            value: 'Consecutive successful delivery days: —',
-            showTranslation: false,
-            style: semiBoldTextStyle(
-              fontSize: fontSize13,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: List.generate(7, (index) {
-              return Expanded(
-                child: Container(
-                  height: 44,
-                  margin: EdgeInsets.only(right: index < 6 ? 6 : 0),
-                  decoration: BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      BaseText(
-                        value: 'D${index + 1}',
-                        showTranslation: false,
-                        style: semiBoldTextStyle(
-                          fontSize: fontSize11,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: AppColors.disabled,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ],
-                  ),
+          if (streak.longestStreakDays != null ||
+              streak.lastDeliveredDate != null) ...[
+            const SizedBox(height: 12),
+            if (streak.longestStreakDays != null)
+              BaseText(
+                value: 'Longest Streak: ${streak.longestStreakDays} Days',
+                showTranslation: false,
+                style: semiBoldTextStyle(
+                  fontSize: fontSize13,
+                  color: AppColors.textPrimary,
                 ),
-              );
-            }),
+              ),
+            if (streak.lastDeliveredDate != null)
+              BaseText(
+                value:
+                    'Last Delivered Date: ${IstTimeUtils.formatDisplayDate(streak.lastDeliveredDate)}',
+                showTranslation: false,
+                style: regularTextStyle(
+                  fontSize: fontSize12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVacationPauseCard(DeliveryStreakOverview streak) {
+    final note =
+        streak.pauseBehaviorNote ??
+        'Scheduled vacation pauses do not reset your streak under backend streak rules; missed/unfulfilled delivery days follow server evaluation.';
+    return ConsumerDashboardCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.pause_circle_outline_rounded,
+            size: 20,
+            color: AppColors.info,
           ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
-            ),
+          const SizedBox(width: 10),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 BaseText(
-                  value: 'How Delivery Streaks Work',
+                  value: 'Vacation Pause Behavior',
                   showTranslation: false,
-                  style: semiBoldTextStyle(
-                    fontSize: fontSize13,
+                  style: boldTextStyle(
+                    fontSize: fontSize14,
                     color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
                 BaseText(
-                  value:
-                      'Streaks depend on consecutive successful delivery days and no failed payment. The server calculates your actual streak.',
+                  value: note,
                   showTranslation: false,
                   style: regularTextStyle(
                     fontSize: fontSize12,
@@ -213,41 +243,7 @@ class ConsumerDeliveryStreakScreen
     );
   }
 
-  Widget _buildVacationPauseInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.info.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.info.withValues(alpha: 0.28)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.pause_circle_outline_rounded,
-            size: 19,
-            color: AppColors.info,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: BaseText(
-              value:
-                  'Vacation Pause & Streak Rule: The effect of subscription vacation pauses on delivery streaks is a business rule to be finalized in backend logic and documentation.',
-              showTranslation: false,
-              style: mediumTextStyle(
-                fontSize: fontSize12,
-                color: AppColors.info,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMilestonesSection() {
+  Widget _buildMilestonesSection(DeliveryStreakOverview streak) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -255,131 +251,89 @@ class ConsumerDeliveryStreakScreen
           value: 'Milestone Rewards',
           showTranslation: false,
           style: boldTextStyle(
-            fontSize: fontSize17,
+            fontSize: fontSize16,
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 4),
-        BaseText(
-          value:
-              'Rewards are calculated and granted by the server, preventing duplicate rewards.',
-          showTranslation: false,
-          style: regularTextStyle(
-            fontSize: fontSize12,
-            color: AppColors.textSecondary,
-          ),
-        ),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: MilestoneVisualState.values
-              .map((state) => _MilestoneStatePill(state: state))
-              .toList(),
-        ),
-        const SizedBox(height: 12),
-        ...controller.milestones.map(
-          (milestone) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _buildMilestoneCard(milestone),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMilestoneCard(MilestoneRewardPresentationItem item) {
-    final state = item.defaultPreviewState;
-    return ConsumerDashboardCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                height: 44,
-                width: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.28),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  item.rewardIcon,
-                  size: 22,
-                  color: AppColors.primary,
-                ),
+        if (streak.milestones.isEmpty)
+          ConsumerDashboardCard(
+            child: BaseText(
+              value: 'No milestone rewards returned by the backend yet.',
+              showTranslation: false,
+              style: regularTextStyle(
+                fontSize: fontSize13,
+                color: AppColors.textSecondary,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+          )
+        else
+          ...streak.milestones.map(
+            (m) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: ConsumerDashboardCard(
+                padding: const EdgeInsets.all(14),
+                child: Row(
                   children: [
-                    BaseText(
-                      value: '${item.days} Days Milestone',
-                      showTranslation: false,
-                      style: boldTextStyle(
-                        fontSize: fontSize15,
-                        color: AppColors.textPrimary,
+                    CircleAvatar(
+                      backgroundColor: AppColors.accent.withValues(alpha: 0.3),
+                      child: Text(
+                        '${m.milestoneDays}d',
+                        style: boldTextStyle(
+                          fontSize: fontSize12,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    BaseText(
-                      value: item.rewardExample,
-                      showTranslation: false,
-                      style: regularTextStyle(
-                        fontSize: fontSize12,
-                        color: AppColors.textSecondary,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          BaseText(
+                            value: '${m.milestoneDays}-Day Milestone',
+                            showTranslation: false,
+                            style: boldTextStyle(
+                              fontSize: fontSize14,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          BaseText(
+                            value: m.displayReward,
+                            showTranslation: false,
+                            style: regularTextStyle(
+                              fontSize: fontSize12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: BaseText(
+                        value: m.rewardStatus.toUpperCase(),
+                        showTranslation: false,
+                        style: semiBoldTextStyle(
+                          fontSize: fontSize11,
+                          color: AppColors.primary,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _MilestoneStatePill(state: state),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MilestoneStatePill extends StatelessWidget {
-  final MilestoneVisualState state;
-
-  const _MilestoneStatePill({required this.state});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = state.color;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(state.icon, size: 14, color: color),
-          const SizedBox(width: 5),
-          BaseText(
-            value: state.label,
-            showTranslation: false,
-            style: semiBoldTextStyle(
-              fontSize: fontSize11,
-              color: state == MilestoneVisualState.locked
-                  ? AppColors.textSecondary
-                  : color,
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }

@@ -1,0 +1,6 @@
+# Supabase Edge Function deployment configuration.
+# Note: `verify-mock-otp` is a restricted sandbox demo endpoint whose
+# server-side phone allowlist and OTP checks remain enabled in function code.
+
+[functions.verify-mock-otp]
+verify_jwt = false
