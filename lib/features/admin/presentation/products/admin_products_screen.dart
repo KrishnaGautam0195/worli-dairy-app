@@ -31,11 +31,65 @@ class AdminProductsScreen extends StatefulWidget {
 class _AdminProductsScreenState extends State<AdminProductsScreen> {
   final TextEditingController _searchController = TextEditingController();
 
-  late final AdminProductRepository _repository =
-      widget.repository ?? LocalAdminProductRepository();
-  late List<AdminProductModel> _products = List<AdminProductModel>.from(
-    _repository.loadProducts(),
-  );
+  late final Object _repository =
+      widget.repository ?? SupabaseAdminProductRepository();
+
+  Future<List<AdminProductModel>> _fetchProducts() {
+    final repository = _repository;
+    if (repository is AsyncAdminProductRepository) {
+      return repository.loadProducts();
+    }
+    return Future.value((repository as AdminProductRepository).loadProducts());
+  }
+
+  Future<void> _createProduct(AdminProductModel product) async {
+    final repository = _repository;
+    if (repository is AsyncAdminProductRepository) {
+      await repository.addProduct(product);
+    } else {
+      (repository as AdminProductRepository).addProduct(product);
+    }
+  }
+
+  Future<void> _saveProduct(AdminProductModel product) async {
+    final repository = _repository;
+    if (repository is AsyncAdminProductRepository) {
+      await repository.updateProduct(product);
+    } else {
+      (repository as AdminProductRepository).updateProduct(product);
+    }
+  }
+
+  Future<void> _changeProductStatus(String id, bool active) async {
+    final repository = _repository;
+    if (repository is AsyncAdminProductRepository) {
+      await repository.setProductActive(productId: id, isActive: active);
+    } else {
+      (repository as AdminProductRepository)
+          .setProductActive(productId: id, isActive: active);
+    }
+  }
+  List<AdminProductModel> _products = [];
+  bool _isLoading = true;
+  String? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
+  }
+
+  Future<void> _loadProducts() async {
+    setState(() { _isLoading = true; _loadError = null; });
+    try {
+      final products = await _fetchProducts();
+      if (!mounted) return;
+      setState(() { _products = products; _isLoading = false; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _loadError = error.toString(); _isLoading = false; });
+    }
+  }
 
   String _searchQuery = '';
   String? _selectedCategory;
@@ -170,11 +224,13 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
     );
 
     if (!mounted || created == null) return;
-    _repository.addProduct(created);
-    setState(() {
-      _products = List<AdminProductModel>.from(_repository.loadProducts());
-    });
-    _showFeedbackMessage('${created.name} added to product list.');
+    try {
+      await _createProduct(created);
+      await _loadProducts();
+      if (mounted) _showFeedbackMessage('${created.name} added to product list.');
+    } catch (error) {
+      _showFeedbackMessage(error.toString(), isError: true);
+    }
   }
 
   Future<void> _openEditProduct(AdminProductModel product) async {
@@ -194,11 +250,13 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
       return;
     }
 
-    _repository.updateProduct(updated);
-    setState(() {
-      _products = List<AdminProductModel>.from(_repository.loadProducts());
-    });
-    _showFeedbackMessage('${updated.name} updated successfully.');
+    try {
+      await _saveProduct(updated);
+      await _loadProducts();
+      if (mounted) _showFeedbackMessage('${updated.name} updated successfully.');
+    } catch (error) {
+      _showFeedbackMessage(error.toString(), isError: true);
+    }
   }
 
   void _openProductDetails(AdminProductModel product) {
@@ -271,13 +329,15 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
     final index = _products.indexWhere((item) => item.id == product.id);
     if (index == -1) return;
 
-    _repository.setProductActive(productId: product.id, isActive: willActivate);
-    setState(() {
-      _products = List<AdminProductModel>.from(_repository.loadProducts());
-    });
-    _showFeedbackMessage(
-      '${product.name} marked as ${willActivate ? 'Active' : 'Inactive'}.',
-    );
+    try {
+      await _changeProductStatus(product.id, willActivate);
+      await _loadProducts();
+      if (mounted) _showFeedbackMessage(
+        '${product.name} marked as ${willActivate ? 'Active' : 'Inactive'}.',
+      );
+    } catch (error) {
+      _showFeedbackMessage(error.toString(), isError: true);
+    }
   }
 
   @override
@@ -338,7 +398,14 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                       onResetAll: _resetFilters,
                     ),
                     const SizedBox(height: 18),
-                    if (visibleProducts.isEmpty)
+                    if (_isLoading)
+                      const Padding(
+                        padding: EdgeInsets.all(48),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_loadError != null)
+                      _buildLoadError()
+                    else if (visibleProducts.isEmpty)
                       ProductEmptyState(
                         hasActiveFilters: _hasActiveFilters,
                         onResetFilters: _resetFilters,
@@ -378,6 +445,26 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
       ),
     );
   }
+
+  Widget _buildLoadError() => Container(
+    padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: Column(
+      children: [
+        const Icon(Icons.lock_outline_rounded, size: 32, color: AppColors.error),
+        const SizedBox(height: 12),
+        Text('Unable to load products', style: boldTextStyle(fontSize: fontSize18, color: AppColors.textPrimary)),
+        const SizedBox(height: 8),
+        Text(_loadError ?? 'Please try again.', textAlign: TextAlign.center, style: regularTextStyle(fontSize: fontSize13, color: AppColors.textSecondary)),
+        const SizedBox(height: 16),
+        AppButton(text: 'Retry', onPressed: _loadProducts, height: 42, width: 120),
+      ],
+    ),
+  );
 
   Widget _buildPageHeader({required bool isMobile}) {
     return Container(
