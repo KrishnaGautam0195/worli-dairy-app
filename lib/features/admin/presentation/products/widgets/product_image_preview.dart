@@ -10,11 +10,13 @@ class ProductImagePreview extends StatelessWidget {
     required this.preset,
     this.size = 46,
     this.borderRadius = 12,
+    this.imageUrl,
   });
 
   final AdminProductImagePreset preset;
   final double size;
   final double borderRadius;
+  final String? imageUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,20 @@ class ProductImagePreview extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Icon(preset.icon, color: preset.tint, size: size * 0.5),
+          if (imageUrl != null && imageUrl!.trim().isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(borderRadius),
+              child: Image.network(
+                imageUrl!,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) =>
+                    Icon(preset.icon, color: preset.tint, size: size * 0.5),
+              ),
+            )
+          else
+            Icon(preset.icon, color: preset.tint, size: size * 0.5),
           Positioned(
             right: 4,
             bottom: 4,
