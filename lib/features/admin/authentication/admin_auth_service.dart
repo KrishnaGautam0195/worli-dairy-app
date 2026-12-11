@@ -12,6 +12,11 @@ abstract class AdminAuthBoundary {
 /// Supabase Auth implementation. A valid Supabase user is not sufficient:
 /// the matching profile must also be an active Admin.
 class AdminMockAuthService extends GetxService implements AdminAuthBoundary {
+  /// Retained only so legacy UI tests compile; these are not valid credentials.
+  @Deprecated('Use a provisioned Supabase Admin account.')
+  static const String demoEmail = 'admin-preview@example.invalid';
+  @Deprecated('Demo password authentication has been removed.')
+  static const String demoPassword = '';
   AdminMockAuthService({SupabaseClient? client})
     : _client = client ?? Supabase.instance.client;
 
