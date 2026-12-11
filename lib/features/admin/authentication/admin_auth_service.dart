@@ -1,12 +1,7 @@
 import 'package:get/get.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../../core/services/shared_pref_service.dart';
-
-/// Integration boundary contract for Admin authentication.
-///
-/// Later modules will provide a Supabase-backed implementation authenticating
-/// provisioned admin accounts via `supabase.auth.signInWithPassword(...)` and
-/// verifying `public.profiles.role == 'admin'` and `is_active == true`.
+/// Authentication boundary used by Admin screens.
 abstract class AdminAuthBoundary {
   bool get isLoggedIn;
   String get adminEmail;
@@ -14,20 +9,15 @@ abstract class AdminAuthBoundary {
   Future<void> logout();
 }
 
-/// Presentation-only mock authentication service for the Admin Web UI phase.
-///
-/// SECURITY NOTE: This client-side mock check is strictly temporary until the
-/// dedicated trusted Admin authentication module connects provisioned Admin
-/// Supabase accounts and verifies `public.profiles` role/active status.
+/// Supabase Auth implementation. A valid Supabase user is not sufficient:
+/// the matching profile must also be an active Admin.
 class AdminMockAuthService extends GetxService implements AdminAuthBoundary {
-  static const String _prefLoggedInKey = 'admin_mock_logged_in';
-  static const String _prefEmailKey = 'admin_mock_email';
+  AdminMockAuthService({SupabaseClient? client})
+    : _client = client ?? Supabase.instance.client;
 
-  static const String demoEmail = 'admin@worlidairy.com';
-  static const String demoPassword = 'Admin@123';
-
+  final SupabaseClient _client;
   final RxBool _isLoggedIn = false.obs;
-  final RxString _adminEmail = demoEmail.obs;
+  final RxString _adminEmail = ''.obs;
   final RxBool _hasCompletedSplash = false.obs;
 
   @override
@@ -36,43 +26,68 @@ class AdminMockAuthService extends GetxService implements AdminAuthBoundary {
   String get adminEmail => _adminEmail.value;
   bool get hasCompletedSplash => _hasCompletedSplash.value;
 
-  void markSplashCompleted() {
-    _hasCompletedSplash.value = true;
-  }
+  void markSplashCompleted() => _hasCompletedSplash.value = true;
 
   @override
   void onInit() {
     super.onInit();
-    restoreSession();
+    _restoreSupabaseSession();
+    _client.auth.onAuthStateChange.listen((data) {
+      final user = data.session?.user;
+      _isLoggedIn.value = user != null;
+      _adminEmail.value = user?.email ?? '';
+      if (user == null) _hasCompletedSplash.value = true;
+    });
   }
 
-  /// Restores persisted mock login state across browser refreshes on Web.
-  void restoreSession() {
-    _isLoggedIn.value = SharedPrefService.getBool(_prefLoggedInKey) ?? false;
-    final savedEmail = SharedPrefService.getString(_prefEmailKey);
-    if (savedEmail != null && savedEmail.isNotEmpty) {
-      _adminEmail.value = savedEmail;
-    }
+  void _restoreSupabaseSession() {
+    final user = _client.auth.currentUser;
+    _isLoggedIn.value = user != null;
+    _adminEmail.value = user?.email ?? '';
   }
 
-  /// Validates against static demo credentials and persists mock session state.
   @override
   Future<bool> login({required String email, required String password}) async {
-    final normalizedEmail = email.trim().toLowerCase();
-    if (normalizedEmail == demoEmail && password == demoPassword) {
+    try {
+      final response = await _client.auth.signInWithPassword(
+        email: email.trim().toLowerCase(),
+        password: password,
+      );
+      final user = response.user;
+      if (user == null) return false;
+
+      final profile = await _client
+          .from('profiles')
+          .select('role,is_active')
+          .eq('id', user.id)
+          .maybeSingle();
+
+      final isAdmin = profile != null &&
+          profile['role'] == 'admin' &&
+          profile['is_active'] == true;
+      if (!isAdmin) {
+        await _client.auth.signOut();
+        _isLoggedIn.value = false;
+        _adminEmail.value = '';
+        return false;
+      }
+
       _isLoggedIn.value = true;
-      _adminEmail.value = normalizedEmail;
-      await SharedPrefService.setBool(_prefLoggedInKey, true);
-      await SharedPrefService.setString(_prefEmailKey, normalizedEmail);
+      _adminEmail.value = user.email ?? email.trim().toLowerCase();
       return true;
+    } on AuthException {
+      return false;
+    } on PostgrestException {
+      await _client.auth.signOut();
+      return false;
     }
-    return false;
   }
 
   @override
   Future<void> logout() async {
     _hasCompletedSplash.value = true;
+    await _client.auth.signOut();
     _isLoggedIn.value = false;
-    await SharedPrefService.setBool(_prefLoggedInKey, false);
+    _adminEmail.value = '';
   }
 }
