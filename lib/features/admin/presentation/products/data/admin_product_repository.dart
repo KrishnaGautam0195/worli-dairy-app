@@ -3,8 +3,19 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/admin_product_model.dart';
 import 'dummy_admin_products.dart';
 
-/// Async contract shared by local previews and the Supabase implementation.
+/// Synchronous local repository contract retained for existing Admin UI tests.
 abstract class AdminProductRepository {
+  List<AdminProductModel> loadProducts({String search = ''});
+  AdminProductModel addProduct(AdminProductModel product);
+  AdminProductModel updateProduct(AdminProductModel product);
+  AdminProductModel setProductActive({
+    required String productId,
+    required bool isActive,
+  });
+}
+
+/// Asynchronous contract used by the Supabase-backed Admin UI.
+abstract class AsyncAdminProductRepository {
   Future<List<AdminProductModel>> loadProducts({String search = ''});
   Future<AdminProductModel> addProduct(AdminProductModel product);
   Future<AdminProductModel> updateProduct(AdminProductModel product);
@@ -14,7 +25,7 @@ abstract class AdminProductRepository {
   });
 }
 
-/// Local-only repository retained for widget tests and offline UI previews.
+/// Local-only repository retained for previews and existing widget tests.
 class LocalAdminProductRepository implements AdminProductRepository {
   LocalAdminProductRepository({List<AdminProductModel>? initialProducts})
     : _items = List<AdminProductModel>.from(
@@ -24,7 +35,7 @@ class LocalAdminProductRepository implements AdminProductRepository {
   final List<AdminProductModel> _items;
 
   @override
-  Future<List<AdminProductModel>> loadProducts({String search = ''}) async {
+  List<AdminProductModel> loadProducts({String search = ''}) {
     final query = search.trim().toLowerCase();
     return List<AdminProductModel>.unmodifiable(
       _items.where((item) => query.isEmpty || item.name.toLowerCase().contains(query)),
@@ -32,13 +43,13 @@ class LocalAdminProductRepository implements AdminProductRepository {
   }
 
   @override
-  Future<AdminProductModel> addProduct(AdminProductModel product) async {
+  AdminProductModel addProduct(AdminProductModel product) {
     _items.insert(0, product);
     return product;
   }
 
   @override
-  Future<AdminProductModel> updateProduct(AdminProductModel product) async {
+  AdminProductModel updateProduct(AdminProductModel product) {
     final index = _items.indexWhere((item) => item.id == product.id);
     if (index == -1) throw StateError('Product not found: ${product.id}');
     _items[index] = product;
@@ -46,10 +57,10 @@ class LocalAdminProductRepository implements AdminProductRepository {
   }
 
   @override
-  Future<AdminProductModel> setProductActive({
+  AdminProductModel setProductActive({
     required String productId,
     required bool isActive,
-  }) async {
+  }) {
     final index = _items.indexWhere((item) => item.id == productId);
     if (index == -1) throw StateError('Product not found: $productId');
     final updated = _items[index].copyWith(
@@ -63,7 +74,7 @@ class LocalAdminProductRepository implements AdminProductRepository {
 
 /// Supabase implementation using the database's Admin-only RPC boundary.
 /// The database remains the authority for checking the authenticated Admin role.
-class SupabaseAdminProductRepository implements AdminProductRepository {
+class SupabaseAdminProductRepository implements AsyncAdminProductRepository {
   SupabaseAdminProductRepository({SupabaseClient? client})
     : _client = client ?? Supabase.instance.client;
 
