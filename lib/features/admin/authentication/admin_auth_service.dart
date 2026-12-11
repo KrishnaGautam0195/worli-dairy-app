@@ -36,19 +36,44 @@ class AdminMockAuthService extends GetxService implements AdminAuthBoundary {
   @override
   void onInit() {
     super.onInit();
-    _restoreSupabaseSession();
+    _verifyAndSetUser(_client.auth.currentUser);
     _client.auth.onAuthStateChange.listen((data) {
-      final user = data.session?.user;
-      _isLoggedIn.value = user != null;
-      _adminEmail.value = user?.email ?? '';
-      if (user == null) _hasCompletedSplash.value = true;
+      _verifyAndSetUser(data.session?.user);
     });
   }
 
-  void _restoreSupabaseSession() {
-    final user = _client.auth.currentUser;
-    _isLoggedIn.value = user != null;
-    _adminEmail.value = user?.email ?? '';
+  /// A restored Supabase session is not considered an Admin session until its
+  /// profile is verified. This prevents stale/non-admin sessions from entering
+  /// Admin routes after a browser refresh.
+  Future<void> _verifyAndSetUser(User? user) async {
+    if (user == null) {
+      _isLoggedIn.value = false;
+      _adminEmail.value = '';
+      _hasCompletedSplash.value = true;
+      return;
+    }
+    try {
+      final profile = await _client
+          .from('profiles')
+          .select('role,is_active')
+          .eq('id', user.id)
+          .maybeSingle();
+      final allowed = profile != null &&
+          profile['role'] == 'admin' &&
+          profile['is_active'] == true;
+      if (!allowed) {
+        await _client.auth.signOut();
+        _isLoggedIn.value = false;
+        _adminEmail.value = '';
+        return;
+      }
+      _isLoggedIn.value = true;
+      _adminEmail.value = user.email ?? '';
+    } on PostgrestException {
+      await _client.auth.signOut();
+      _isLoggedIn.value = false;
+      _adminEmail.value = '';
+    }
   }
 
   @override
