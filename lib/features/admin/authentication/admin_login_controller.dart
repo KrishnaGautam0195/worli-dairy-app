@@ -25,12 +25,6 @@ class AdminLoginController extends GetxController {
     obscurePassword.value = !obscurePassword.value;
   }
 
-  void fillDemoCredentials() {
-    emailController.text = AdminMockAuthService.demoEmail;
-    passwordController.text = AdminMockAuthService.demoPassword;
-    errorMessage.value = null;
-  }
-
   Future<void> submitLogin() async {
     final email = emailController.text.trim();
     final password = passwordController.text;
@@ -56,8 +50,7 @@ class AdminLoginController extends GetxController {
 
     if (!success) {
       errorMessage.value =
-          'Invalid mock credentials. Use ${AdminMockAuthService.demoEmail} '
-          'and ${AdminMockAuthService.demoPassword}.';
+          'Sign-in failed. Check your email and password, or contact your administrator.';
       return;
     }
 
