@@ -7,7 +7,6 @@ import '../../../core/utils/text_styles.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/base_text.dart';
 import '../presentation/widgets/worli_dairy_logo.dart';
-import 'admin_auth_service.dart';
 import 'admin_login_controller.dart';
 
 class AdminLoginScreen extends GetView<AdminLoginController> {
@@ -89,7 +88,7 @@ class AdminLoginScreen extends GetView<AdminLoginController> {
                             ),
                             decoration: _inputDecoration(
                               label: 'Admin Email',
-                              hint: AdminMockAuthService.demoEmail,
+                              hint: 'admin@example.com',
                               icon: Icons.email_outlined,
                             ),
                           ),
@@ -106,7 +105,7 @@ class AdminLoginScreen extends GetView<AdminLoginController> {
                               ),
                               decoration: _inputDecoration(
                                 label: 'Password',
-                                hint: 'Enter mock password',
+                                hint: 'Enter your password',
                                 icon: Icons.lock_outline_rounded,
                                 suffixIcon: IconButton(
                                   key: const Key(
@@ -176,8 +175,13 @@ class AdminLoginScreen extends GetView<AdminLoginController> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          _MockCredentialsBanner(
-                            onFillDemo: controller.fillDemoCredentials,
+                          BaseText(
+                            value: 'Use the email and password provided for your authorized Admin account.',
+                            showTranslation: false,
+                            style: regularTextStyle(
+                              fontSize: fontSize12,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
                         ],
                       ),
@@ -278,88 +282,3 @@ class AdminLoginScreen extends GetView<AdminLoginController> {
   }
 }
 
-class _MockCredentialsBanner extends StatelessWidget {
-  const _MockCredentialsBanner({required this.onFillDemo});
-
-  final VoidCallback onFillDemo;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.info_outline_rounded,
-                size: 16,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: BaseText(
-                  value: 'Mock Credentials (Static UI Phase)',
-                  showTranslation: false,
-                  style: boldTextStyle(
-                    fontSize: fontSize12,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              TextButton(
-                key: const Key('admin_fill_demo_credentials'),
-                onPressed: onFillDemo,
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(
-                  'Fill Demo',
-                  style: boldTextStyle(
-                    fontSize: fontSize12,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          BaseText(
-            value:
-                'Email: ${AdminMockAuthService.demoEmail}\n'
-                'Password: ${AdminMockAuthService.demoPassword}',
-            showTranslation: false,
-            style: mediumTextStyle(
-              fontSize: fontSize12,
-              color: AppColors.textPrimary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 5),
-          BaseText(
-            value:
-                'Client-side UI preview only — not real security. Server-side '
-                'authentication and role checks will be enforced in production.',
-            showTranslation: false,
-            style: regularTextStyle(
-              fontSize: fontSize11,
-              color: AppColors.textSecondary,
-              height: 1.35,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
