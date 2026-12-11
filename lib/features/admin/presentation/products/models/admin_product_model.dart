@@ -102,6 +102,7 @@ class AdminProductModel {
     required this.imagePreset,
     required this.isActive,
     required this.lastUpdated,
+    this.imageUrl,
   });
 
   final String id;
@@ -113,6 +114,7 @@ class AdminProductModel {
   final AdminProductImagePreset imagePreset;
   final bool isActive;
   final String lastUpdated;
+  final String? imageUrl;
 
   /// Formats price in INR cleanly without unnecessary `.00` decimals.
   String get formattedPrice {
@@ -132,6 +134,7 @@ class AdminProductModel {
     AdminProductImagePreset? imagePreset,
     bool? isActive,
     String? lastUpdated,
+    String? imageUrl,
   }) {
     return AdminProductModel(
       id: id ?? this.id,
@@ -143,6 +146,7 @@ class AdminProductModel {
       imagePreset: imagePreset ?? this.imagePreset,
       isActive: isActive ?? this.isActive,
       lastUpdated: lastUpdated ?? this.lastUpdated,
+      imageUrl: imageUrl ?? this.imageUrl,
     );
   }
 }
